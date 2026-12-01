@@ -350,14 +350,10 @@ def test_website_legal_pages_match_the_owner_decisions() -> None:
 
 
 def test_privacy_analytics_claim_matches_the_site() -> None:
-    """The privacy page may claim analytics only if the site loads a beacon.
-    2026-11-26: Cloudflare proxy turned off for wless.io, so no auto-injected
-    beacon; the page says no analytics run."""
+    """No analytics run on wless.io (Cloudflare proxy off 2026-11-26, and no
+    off-host script may load), so the privacy page must not claim any."""
     privacy = (WEBSITE / "privacy.html").read_text(encoding="utf-8")
-    beacon = any(
-        "cloudflareinsights" in p.read_text(encoding="utf-8") for p in WEBSITE.rglob("*.html")
-    )
-    assert ("Web Analytics" in privacy) == beacon, "privacy analytics claim disagrees with the site"
+    assert "Web Analytics" not in privacy, "privacy page claims analytics the site doesn't run"
 
 
 def test_site_names_the_operator_by_handle_only() -> None:
@@ -371,20 +367,24 @@ def test_pages_load_no_subresources_from_other_hosts() -> None:
     """2026-11-26: a visitor's browser fetches styles, scripts and fonts only
     from wless.io. Links are fine; loads are not (the privacy page lists the
     one runtime fetch, the gist news feed in news-feed.js)."""
-    loads = re.compile(
-        r"<link\b[^>]*rel=\"stylesheet\"[^>]*href=\"(?:https?:)?//"
-        r"|<link\b[^>]*href=\"(?:https?:)?//[^\"]*\"[^>]*rel=\"(?:stylesheet|preconnect|preload)\""
-        r"|<script\b[^>]*src=\"(?:https?:)?//"
-        r"|@import\s+(?:url\()?[\"']?(?:https?:)?//"
-        r"|url\(\s*[\"']?(?:https?:)?//",
+    off_host = re.compile(r"""(?:href|src)\s*=\s*["'](?:https?:)?//""", re.IGNORECASE)
+    loading_rel = re.compile(
+        r"""rel\s*=\s*["'](?:stylesheet|preconnect|preload|dns-prefetch|modulepreload)""",
         re.IGNORECASE,
     )
-    hits = [
-        f"{p.relative_to(WEBSITE)}: {m.group(0)[:60]}"
-        for p in sorted(WEBSITE.rglob("*"))
-        if p.suffix in {".html", ".css"}
-        for m in loads.finditer(p.read_text(encoding="utf-8"))
-    ]
+    css_load = re.compile(
+        r"""@import\s+(?:url\()?["']?(?:https?:)?//|url\(\s*["']?(?:https?:)?//""", re.IGNORECASE
+    )
+    hits = []
+    for p in sorted(WEBSITE.rglob("*")):
+        if p.suffix not in {".html", ".css"}:
+            continue
+        text = p.read_text(encoding="utf-8")
+        for tag in re.findall(r"<(?:link|script)\b[^>]*>", text, re.IGNORECASE):
+            is_load = tag.lower().startswith("<script") or loading_rel.search(tag)
+            if is_load and off_host.search(tag):
+                hits.append(f"{p.relative_to(WEBSITE)}: {tag[:70]}")
+        hits += [f"{p.relative_to(WEBSITE)}: {m.group(0)}" for m in css_load.finditer(text)]
     assert not hits, f"page loads a resource from another host: {hits[:5]}"
 
 
