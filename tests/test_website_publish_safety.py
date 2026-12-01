@@ -367,6 +367,27 @@ def test_site_names_the_operator_by_handle_only() -> None:
     assert not hits, f"operator identity leaked on the site: {hits}"
 
 
+def test_pages_load_no_subresources_from_other_hosts() -> None:
+    """2026-11-26: a visitor's browser fetches styles, scripts and fonts only
+    from wless.io. Links are fine; loads are not (the privacy page lists the
+    one runtime fetch, the gist news feed in news-feed.js)."""
+    loads = re.compile(
+        r"<link\b[^>]*rel=\"stylesheet\"[^>]*href=\"(?:https?:)?//"
+        r"|<link\b[^>]*href=\"(?:https?:)?//[^\"]*\"[^>]*rel=\"(?:stylesheet|preconnect|preload)\""
+        r"|<script\b[^>]*src=\"(?:https?:)?//"
+        r"|@import\s+(?:url\()?[\"']?(?:https?:)?//"
+        r"|url\(\s*[\"']?(?:https?:)?//",
+        re.IGNORECASE,
+    )
+    hits = [
+        f"{p.relative_to(WEBSITE)}: {m.group(0)[:60]}"
+        for p in sorted(WEBSITE.rglob("*"))
+        if p.suffix in {".html", ".css"}
+        for m in loads.finditer(p.read_text(encoding="utf-8"))
+    ]
+    assert not hits, f"page loads a resource from another host: {hits[:5]}"
+
+
 def test_homepage_connects_the_maintainer_handles() -> None:
     """WOR-950 (owner decision 2026-10-15): link the GitHub and Ko-fi handles so
     visitors can tell they're the same maintainer; no real name on the homepage."""
@@ -395,7 +416,7 @@ def _site_text_hits(pattern: str) -> list[str]:
     return [
         f"{path.relative_to(WEBSITE)}: {match.group(0)}"
         for path in sorted(WEBSITE.rglob("*"))
-        if path.suffix in {".html", ".js", ".txt", ".json", ".xml"}
+        if path.suffix in {".html", ".js", ".css", ".txt", ".json", ".xml"}
         for match in banned.finditer(path.read_text(encoding="utf-8"))
     ]
 
