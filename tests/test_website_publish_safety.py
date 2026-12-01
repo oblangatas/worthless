@@ -17,6 +17,15 @@ WEBSITE = REPO_ROOT / "website"
 ALLOWED_RELATIVE_PATHS = frozenset(
     {
         ".well-known/security.txt",
+        "fonts/Inter-italic-latin-ext.woff2",
+        "fonts/Inter-italic-latin.woff2",
+        "fonts/Inter-normal-latin-ext.woff2",
+        "fonts/Inter-normal-latin.woff2",
+        "fonts/JetBrainsMono-normal-latin-ext.woff2",
+        "fonts/JetBrainsMono-normal-latin.woff2",
+        "fonts/OFL-Inter.txt",
+        "fonts/OFL-JetBrainsMono.txt",
+        "fonts/fonts.css",
         "CNAME",
         "android-chrome-192x192.png",
         "android-chrome-512x512.png",
@@ -280,7 +289,7 @@ def test_ai_audit_reads_the_installer_that_actually_runs() -> None:
     """`curl worthless.sh` runs the released installer; browsers and AI fetchers
     get an HTML page from that host, and `main` can differ from the release.
     So the "Audit the installer with AI" prompt must point at a release tag,
-    never at main (checked 2026-11-13: the v0.3.16 tag file is byte-identical
+    never at main (checked 2026-11-24: the v0.3.18 tag file is byte-identical
     to what curl receives)."""
     js = (WEBSITE / "homepage.js").read_text(encoding="utf-8")
     assert "/main/install.sh" not in js, "the audit prompt must not read main"
@@ -333,8 +342,50 @@ def test_website_legal_pages_match_the_owner_decisions() -> None:
     assert not hits, f"retired legal wording on the site: {hits}"
 
     privacy = (WEBSITE / "privacy.html").read_text(encoding="utf-8")
-    for service in ("Cloudflare", "Google Fonts", "gist.githubusercontent.com", "Tally"):
+    for service in ("GitHub Pages", "Cloudflare", "gist.githubusercontent.com"):
         assert service in privacy, f"privacy.html must name {service}"
+    # 2026-11-26: fonts are self-hosted, so no visitor IP goes to Google.
+    hits = _site_text_hits(r"fonts\.(googleapis|gstatic)\.com")
+    assert not hits, f"site still loads Google Fonts: {hits[:3]}"
+
+
+def test_privacy_analytics_claim_matches_the_site() -> None:
+    """No analytics run on wless.io (Cloudflare proxy off 2026-11-26, and no
+    off-host script may load), so the privacy page must not claim any."""
+    privacy = (WEBSITE / "privacy.html").read_text(encoding="utf-8")
+    assert "Web Analytics" not in privacy, "privacy page claims analytics the site doesn't run"
+
+
+def test_site_names_the_operator_by_handle_only() -> None:
+    """Owner decision 2026-11-26: the site names the operator by the GitHub
+    handle, never the legal name or town, and never as a registered business."""
+    hits = _site_text_hits(r"Mendelowitz|Herzliya|sole proprietor")
+    assert not hits, f"operator identity leaked on the site: {hits}"
+
+
+def test_pages_load_no_subresources_from_other_hosts() -> None:
+    """2026-11-26: a visitor's browser fetches styles, scripts and fonts only
+    from wless.io. Links are fine; loads are not (the privacy page lists the
+    one runtime fetch, the gist news feed in news-feed.js)."""
+    off_host = re.compile(r"""(?:href|src)\s*=\s*["'](?:https?:)?//""", re.IGNORECASE)
+    loading_rel = re.compile(
+        r"""rel\s*=\s*["'](?:stylesheet|preconnect|preload|dns-prefetch|modulepreload)""",
+        re.IGNORECASE,
+    )
+    css_load = re.compile(
+        r"""@import\s+(?:url\()?["']?(?:https?:)?//|url\(\s*["']?(?:https?:)?//""", re.IGNORECASE
+    )
+    hits = []
+    for p in sorted(WEBSITE.rglob("*")):
+        if p.suffix not in {".html", ".css"}:
+            continue
+        text = p.read_text(encoding="utf-8")
+        for tag in re.findall(r"<(?:link|script)\b[^>]*>", text, re.IGNORECASE):
+            is_load = tag.lower().startswith("<script") or loading_rel.search(tag)
+            if is_load and off_host.search(tag):
+                hits.append(f"{p.relative_to(WEBSITE)}: {tag[:70]}")
+        hits += [f"{p.relative_to(WEBSITE)}: {m.group(0)}" for m in css_load.finditer(text)]
+    assert not hits, f"page loads a resource from another host: {hits[:5]}"
 
 
 def test_homepage_connects_the_maintainer_handles() -> None:
@@ -365,26 +416,34 @@ def _site_text_hits(pattern: str) -> list[str]:
     return [
         f"{path.relative_to(WEBSITE)}: {match.group(0)}"
         for path in sorted(WEBSITE.rglob("*"))
-        if path.suffix in {".html", ".js", ".txt", ".json", ".xml"}
+        if path.suffix in {".html", ".js", ".css", ".txt", ".json", ".xml"}
         for match in banned.finditer(path.read_text(encoding="utf-8"))
     ]
 
 
 def test_website_waitlist_processing_is_disclosed_and_scoped() -> None:
+    """Owner decision 2026-11-26: keep the Tally waitlist under the handle, and
+    disclose it fully (EU storage, voluntary, consent, 24-month deletion)."""
     index = (WEBSITE / "index.html").read_text(encoding="utf-8")
     coming_soon = (WEBSITE / "coming-soon.html").read_text(encoding="utf-8")
     privacy = (WEBSITE / "privacy.html").read_text(encoding="utf-8")
-
     assert "https://tally.so/r/WOpNVL" in index
     assert "https://tally.so/r/WOpNVL" in coming_soon
     assert "Hosted Worthless is a separate managed product being explored for later" in coming_soon
-    assert (
-        "does not imply current hosted service, team support, or protection for every secret type"
-        in coming_soon
-    )
-    assert "Tally" in privacy
-    assert "https://tally.so/help/privacy-policy" in privacy
-    assert "separate future Hosted Worthless managed product" in privacy
+    for phrase in (
+        "Tally BV, Ghent, Belgium",
+        "https://tally.so/help/privacy-policy",
+        "only the email address you enter",
+        "joining is voluntary",
+        "24 months after you joined",
+    ):
+        assert phrase in privacy, phrase
+    # Notice at the point of collection (Israel PPL s.11): every waitlist button
+    # sits next to a link to the waitlist section of the privacy page.
+    assert 'id="the-optional-waitlist"' in privacy
+    for page, html in (("index.html", index), ("coming-soon.html", coming_soon)):
+        after_button = html.split("https://tally.so/r/WOpNVL", 1)[1][:400]
+        assert 'href="privacy.html#the-optional-waitlist"' in after_button, page
 
 
 def test_every_public_html_page_links_legal_footer_cluster() -> None:
