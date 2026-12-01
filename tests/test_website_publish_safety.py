@@ -438,6 +438,12 @@ def test_website_waitlist_processing_is_disclosed_and_scoped() -> None:
         "24 months after you joined",
     ):
         assert phrase in privacy, phrase
+    # Notice at the point of collection (Israel PPL s.11): every waitlist button
+    # sits next to a link to the waitlist section of the privacy page.
+    assert 'id="the-optional-waitlist"' in privacy
+    for page, html in (("index.html", index), ("coming-soon.html", coming_soon)):
+        after_button = html.split("https://tally.so/r/WOpNVL", 1)[1][:400]
+        assert 'href="privacy.html#the-optional-waitlist"' in after_button, page
 
 
 def test_every_public_html_page_links_legal_footer_cluster() -> None:
