@@ -262,6 +262,33 @@ ignore:
     reason: "The tarfile/zipfile/gzip command-line tools can extract a module that shadows the stdlib and then run it. Re-measured 2026-11-26 (grype 0.114.0, DB built 2026-11-26): still Medium, fixed only in 3.16.0, matched on python 3.13.18 in a fresh arm64 build of v0.3.18 and in ghcr worthless-proxy:0.3.18 amd64. python:3.13-slim-trixie pulled 2026-11-26 (digest 7249d558) is still 3.13.18, so there is no newer 3.13 base. Nothing in src, deploy, the Dockerfile, entrypoint.sh or the image's site-packages runs `-m tarfile|zipfile|gzip` (grep 2026-11-26), and running one needs a shell in the container. Added in WOR-1157; re-check owned by WOR-1098."
     expiry: "2027-01-19"  # re-measured 2026-11-26 (worthless-kpkkm); staggered, re-measure before extending.
 
+  # ── CPython 3.13.18, CVE-2026-107784 tarfile drive-relative names (worthless-kpkkm) ─
+  # Arrived with grype's database built 2026-12-01 06:28 UTC and fails the
+  # fixed-only gate (--fail-on medium): Medium, python 3.13.18 binary, NVD
+  # range "< 3.16.0", the same shape as the CPython rules above. The flaw: on
+  # WINDOWS, tarfile's 'tar' and 'data' extraction filters do not reject member
+  # names or link targets with a drive but no root, such as "C:foo", so a
+  # member can land outside the destination directory. Upstream: CPython issue
+  # 161323, fix PR 161334, oss-security 2026/11/23/18.
+  #
+  # Unreachable here: the image is Debian 13 Linux. On POSIX, os.path has no
+  # drive concept (splitdrive("C:foo") is ("", "C:foo")), so "C:foo" is an
+  # ordinary relative name that stays inside the destination, and the filters
+  # reject absolute and ".." paths as usual. src/ has no tarfile reference
+  # (grep 2026-12-01: 0 hits).
+  #
+  # FALSE IF: the proxy ships a Windows image, or a Windows build of the proxy
+  # starts extracting tar archives. NOT covered: the CLI installed outside this
+  # image runs the user's own Python, which on Windows is affected; this scan
+  # says nothing about it. The version pin makes a base-image bump re-fire it.
+  - vulnerability: CVE-2026-107784
+    package:
+      name: python
+      version: 3.13.18
+      type: binary
+    reason: "Windows-only: tarfile's 'tar'/'data' filters accept drive-relative names like C:foo (CPython issue 161323, PR 161334). Measured 2026-12-01 (grype DB 2026-12-01): Medium, fixed only in 3.16.0, matched on python 3.13.18. The image is Debian 13 Linux, where C:foo is an ordinary relative name with no drive semantics, so the flaw cannot trigger; src/ has no tarfile use. False if a Windows image or a Windows build of the proxy ships. Tracking worthless-kpkkm."
+    expiry: "2027-01-13"  # measured 2026-12-01 (worthless-kpkkm); re-measure before extending.
+
   # CVE-2026-82560 (perl Pod::Text, WOR-934): waiver REMOVED 2026-11-26
   # (worthless-kpkkm). Measured that day with grype 0.114.0, DB built 2026-11-26 06:22 UTC, ignore-free config, on an arm64 image
   # built locally 2026-11-26 from 93b602c4 (v0.3.18) and on ghcr worthless-proxy:0.3.18 amd64:
