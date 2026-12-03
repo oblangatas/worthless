@@ -3903,7 +3903,7 @@ wheels = [
 
 [[package]]
 name = "worthless"
-version = "0.3.18"
+version = "0.3.19"
 source = { editable = "." }
 dependencies = [
     { name = "aiosqlite" },
