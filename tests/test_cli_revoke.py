@@ -301,6 +301,13 @@ class TestRevokeAsksFirst:
         assert result.exit_code == 0, result.output
         assert _shard_exists(home_with_key, self.ALIAS)
 
+    def test_end_of_input_at_the_prompt_keeps_the_key(self, home_with_key: WorthlessHome) -> None:
+        # EOF (or Ctrl-C) at the question must never count as consent.
+        result = _invoke_revoke_as(self.ALIAS, home_with_key, tty=True, answer="")
+        assert result.exit_code == 130, result.output
+        assert _shard_exists(home_with_key, self.ALIAS)
+        assert "nothing was changed" in result.output.lower(), result.output
+
     def test_answering_yes_destroys_the_key(self, home_with_key: WorthlessHome) -> None:
         result = _invoke_revoke_as(self.ALIAS, home_with_key, tty=True, answer="y\n")
         assert result.exit_code == 0, result.output
