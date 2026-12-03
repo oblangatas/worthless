@@ -93,12 +93,16 @@ jobs:
         # Release (release-fanin.sh), and the package is already out by now.
         if: env.PUBLISHED == '1'
         run: |
+          # Plain output, not JSON: in JSON mode npm prints errors (e.g. E404
+          # right after publish) to stdout, which would read as provenance.
+          has_provenance() { case "${ATT}" in *slsa.dev/provenance*) return 0 ;; esac; return 1; }
           for _ in 1 2 3 4 5 6; do
-            ATT="$(npm view "worthless-mcp@${SEMVER}" dist.attestations --json 2>/dev/null || true)"
-            [ -n "${ATT}" ] && break
+            ATT="$(npm view "worthless-mcp@${SEMVER}" dist.attestations.provenance.predicateType \
+              --fetch-timeout=20000 --fetch-retries=0 2>/dev/null || true)"
+            has_provenance && break
             sleep 15
           done
-          if [ -n "${ATT}" ]; then
+          if has_provenance; then
             echo "worthless-mcp@${SEMVER} has provenance: published via OIDC."
           else
             echo "::error::worthless-mcp@${SEMVER} has no provenance: OIDC was not used, NPM_TOKEN published it. Check the trusted publisher on npmjs.com (WOR-921)."

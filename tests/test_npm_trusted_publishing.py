@@ -38,7 +38,10 @@ def test_a_token_fallback_is_flagged_but_never_blocks_the_release() -> None:
     # on the run, but must not fail it: a failed run holds the GitHub Release.
     steps = _publish_job()["steps"]
     check = next(s for s in steps if s.get("name", "").startswith("Check provenance"))
-    assert "dist.attestations" in check["run"]
+    assert "dist.attestations.provenance.predicateType" in check["run"]
+    # With --json npm prints errors (E404) to stdout, a false "has provenance".
+    assert "--json" not in check["run"]
+    assert "slsa.dev/provenance" in check["run"]
     assert "::error::" in check["run"]
     assert "exit 1" not in check["run"]
     assert not check.get("continue-on-error")  # fan-in flags continue-on-error jobs
