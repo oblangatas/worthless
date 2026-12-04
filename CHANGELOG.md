@@ -4,6 +4,16 @@ All notable changes to Worthless are documented here. Format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+- **Maintainers: one approval in GitHub releases a tag** (WOR-1167).
+  Before: away from the terminal, the maintainer approved four runs one by one in the GitHub UI.
+  Now: Actions → **Approve release** → enter the tag. A preflight job checks the tag's signature against the pinned maintainer key and checks the `release-approver` environment. It waits until the publishers reach their approval step, then shows the tag's full commit and every waiting run, marked OK or WILL NOT BE APPROVED by `approve-release.sh`'s own rules. After you approve `release-approver`, it runs `scripts/approve-release.sh --yes --expect-sha <commit>` with your token.
+
+  **Limits.**
+  - Never run live. It needs owner setup after merge: the `release-approver` environment and a fine-grained token stored as its secret (RELEASING.md).
+  - The token is a standing credential that can approve every protected environment in the repo until it expires (30 days) or is deleted.
+  - Approving on a phone trusts the preflight summary: GitHub's copy of the tag and the key check on the runner, not a check on your own machine.
+
 ## [0.3.19] — 2026-12-03
 
 ### Fixed
