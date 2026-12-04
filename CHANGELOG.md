@@ -5,15 +5,6 @@ All notable changes to Worthless are documented here. Format follows [Keep a Cha
 ## [Unreleased]
 
 ### Added
-- **Maintainers: one `y` in the terminal approves a release** (WOR-1165).
-  Before: after `scripts/tag-release.sh` pushed the tag, the maintainer approved four runs one by one in the GitHub UI.
-  Now: `tag-release.sh` runs `scripts/approve-release.sh <tag>`. It lists the waiting runs, asks `Approve all? [y/N]` once on your terminal, approves the three publishers and then the Release, and prints `Release <tag> is live: <url>`. If you answer anything except `y`, it approves nothing. If a publisher fails, even while the question is open, it approves nothing more and names the run. If it fails, the tag stays pushed and it prints the manual steps.
-
-  **Limits.**
-  - It approves only what it showed you: `push` runs of the tag at the commit of your local signed tag (the terminal path checks the tag signature; `--yes --expect-sha` checks the commit only), each with its own environment (`pypi`, `npm-publish`, `worthless-sh-production`), then `release`. It shows all other waiting runs as `skipped:`. A publisher run that appears after you answer is shown, not approved.
-  - It reads the answer from the terminal only, so `yes | ./scripts/tag-release.sh` approves nothing.
-  - It stops 80 minutes after your `y` (`--timeout-min` changes this) and prints the command to resume.
-  - Not yet run against real GitHub; the first real release is the live test, before the Approve release Action (PR #795) merges.
 - **Maintainers: one approval in GitHub releases a tag** (WOR-1167).
   Before: away from the terminal, the maintainer approved four runs one by one in the GitHub UI.
   Now: Actions → **Approve release** → enter the tag. A preflight job checks the tag's signature against the pinned maintainer key and checks the `release-approver` environment. It waits until the publishers reach their approval step, then shows the tag's full commit and every waiting run, marked OK or WILL NOT BE APPROVED by `approve-release.sh`'s own rules. After you approve `release-approver`, it runs `scripts/approve-release.sh --yes --expect-sha <commit>` with your token.
@@ -22,6 +13,20 @@ All notable changes to Worthless are documented here. Format follows [Keep a Cha
   - Never run live. It needs owner setup after merge: the `release-approver` environment and a fine-grained token stored as its secret (RELEASING.md).
   - The token is a standing credential that can approve every protected environment in the repo until it expires (30 days) or is deleted.
   - Approving on a phone trusts the preflight summary: GitHub's copy of the tag and the key check on the runner, not a check on your own machine.
+
+## [0.3.19] — 2026-12-03
+
+### Fixed
+- **`worthless uninstall` and `worthless lock` no longer destroy a key that can still be rescued, and `worthless revoke` asks before it destroys one** (WOR-1135).
+  Before: a key that lost its link (the v0.3.7–v0.3.14 doctor bug, WRTLS-102) was deleted by `worthless uninstall --yes` with exit 0. A key whose project folder you moved or deleted was deleted the same way. `worthless lock` on a `--keys-only` value of such a key split it again, and the original key was lost. `worthless doctor` suggested `worthless uninstall --force` for a project whose `.env` was missing. `worthless revoke` destroyed a key with no question, also when an AI agent ran it.
+  Now: `uninstall` stops before it changes anything (exit 103). It names each key that can still be rescued and gives the options: keep `~/.worthless` and wait for re-linking, put a moved project back, or `worthless revoke --alias <alias>` to give up one key. `uninstall --force` still removes everything, but it names every key it destroys, also with `--quiet`. `lock` does not split a value that is half of a stored key (exit 117). `doctor` no longer suggests `--force` for a missing `.env`. When the current `.env` has no locked key, plain `worthless unlock` names the keys that lost their link. `worthless revoke` asks "Permanently destroy key …?" at a terminal (default: no). Without a terminal, it refuses unless you add `--yes`. If the database is busy, `uninstall` stops and tells you to run `worthless down`.
+
+  **Limits.**
+  - This release does not bring the keys back. Re-linking is still being built; search "WRTLS-102" in the Worthless GitHub issues.
+  - `worthless doctor` says "No issues found", `worthless scan` calls the key's half "UNPROTECTED", and `worthless status` shows it as protected. None of them names a key that lost its link yet.
+  - `lock` refuses the whole `.env` when one value is half of a stored key, so a new key added to that file is not locked either.
+  - Scripts that run `worthless revoke` without a terminal must now add `--yes`.
+  - `uninstall --force` names only the keys it can read. If the database can't be opened at all, the keys in it are destroyed without being named.
 
 ### Known issues
 - **The Docker image ships 2 more OpenSSL flaws that have no fix in Debian yet** ([#809](https://github.com/oblangatas/worthless/pull/809)).
@@ -1001,6 +1006,7 @@ First release published to PyPI. `pip install worthless` now works.
 - Gate evaluation strictly precedes shard reconstruction (SR-03).
 - Published artifacts built via PyPI trusted publishing (OIDC, no long-lived tokens).
 
+[0.3.19]: https://github.com/oblangatas/worthless/releases/tag/v0.3.19
 [0.3.18]: https://github.com/oblangatas/worthless/releases/tag/v0.3.18
 [0.3.17]: https://github.com/oblangatas/worthless/releases/tag/v0.3.17
 [0.3.16]: https://github.com/oblangatas/worthless/releases/tag/v0.3.16
