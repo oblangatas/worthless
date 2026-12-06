@@ -1,10 +1,10 @@
-"""npm releases publish through GitHub sign-in (OIDC), not only a token (WOR-921).
+"""npm releases publish only through GitHub sign-in (OIDC), never a token (WOR-921).
 
 npm trusted publishing swaps the job's GitHub id-token for a short-lived
 publish credential and adds provenance. It needs two things the workflow
 must keep: `id-token: write` on the publish job, and npm >= 11.5.1, which
-ships with Node 24. Losing either silently falls back to the long-lived
-NPM_TOKEN, which expires, and releases go out without provenance.
+ships with Node 24. Losing either makes the npm publish fail. There is no
+stored token to fall back to.
 """
 
 from __future__ import annotations
