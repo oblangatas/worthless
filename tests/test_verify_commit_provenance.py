@@ -78,3 +78,32 @@ def test_missing_fields_do_not_crash() -> None:
     # Defensive: a malformed API item must not raise, just flag.
     problems = checker.evaluate([{}])
     assert problems  # unverified + no author == flagged, not an exception
+
+
+MERGIFY_EMAILS = (
+    "37929162+mergify[bot]@users.noreply.github.com",  # merges and branch updates
+    "commit-signer@mergify.com",  # signed commits on merge-queue branches
+)
+
+
+def test_mergify_identities_allowed() -> None:
+    # Mergify merges PRs into main; its commits must pass this gate.
+    for email in MERGIFY_EMAILS:
+        assert checker.is_allowed_author(email), email
+    commits = [_commit("f" * 40, verified=True, email=e) for e in MERGIFY_EMAILS]
+    assert checker.evaluate(commits) == []
+
+
+def test_unsigned_mergify_commit_still_flagged() -> None:
+    # Allowlisting the author never waives the signature requirement.
+    problems = checker.evaluate([_commit("0" * 40, verified=False, email=MERGIFY_EMAILS[1])])
+    assert problems == ["::error::commit 00000000 is not a verified signed commit"]
+
+
+def test_server_and_hook_allowlists_match() -> None:
+    hook_path = Path(__file__).resolve().parents[1] / "scripts/hooks/check_pushed_commit_provenance.py"
+    spec = importlib.util.spec_from_file_location("check_pushed_commit_provenance", hook_path)
+    assert spec and spec.loader
+    hook = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(hook)
+    assert hook.ALLOWED_BOT_AUTHORS == checker.ALLOWED_BOT_AUTHORS
