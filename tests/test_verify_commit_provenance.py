@@ -101,7 +101,8 @@ def test_unsigned_mergify_commit_still_flagged() -> None:
 
 
 def test_server_and_hook_allowlists_match() -> None:
-    hook_path = Path(__file__).resolve().parents[1] / "scripts/hooks/check_pushed_commit_provenance.py"
+    repo = Path(__file__).resolve().parents[1]
+    hook_path = repo / "scripts/hooks/check_pushed_commit_provenance.py"
     spec = importlib.util.spec_from_file_location("check_pushed_commit_provenance", hook_path)
     assert spec and spec.loader
     hook = importlib.util.module_from_spec(spec)
