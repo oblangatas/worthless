@@ -107,7 +107,7 @@ jobs:
       # findings, all four named with reachability arguments in .grype.yaml.
       # A fifth now fails the build, which is the entire point. WOR-852.
       - name: Grype vulnerability scan (fixable only, fail on MEDIUM+)
-        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
           image: worthless-proxy:${{ github.sha }}
           severity-cutoff: medium
@@ -120,7 +120,7 @@ jobs:
       # table was ~181 rows nobody reads on a green job.
       - name: Grype full scan (including unfixed)
         id: full_scan
-        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         env:
           # Read the ignore-free config, NOT .grype.yaml. Otherwise this scan
           # inherits the gate's suppressions and a CVE we have accepted shows
@@ -203,7 +203,7 @@ jobs:
 
       - name: Grype arm64 (fixable only, fail on MEDIUM+)
         if: contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name)
-        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
           image: docker-archive:${{ env.ARM64_TAR }}
           severity-cutoff: medium
@@ -214,7 +214,7 @@ jobs:
       - name: Grype arm64 full scan (including unfixed)
         id: arm64_full_scan
         if: contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name)
-        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         env:
           GRYPE_CONFIG: .grype-informational.yaml
         with:
