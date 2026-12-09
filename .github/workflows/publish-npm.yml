@@ -13,8 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     # environment gate required — mirrors publish.yml (PyPI) pattern.
     # npm trusted publishing (OIDC): npm swaps the id-token for a publish
-    # credential and adds provenance. NPM_TOKEN stays as a fallback until one
-    # release shows attestations, then it is removed. WOR-921.
+    # credential and adds provenance. No stored token: if the trusted publisher
+    # on npmjs.com breaks, the publish fails instead of silently using one. WOR-921.
     environment: npm-publish
     # Job-level permissions replace the workflow-level block, so contents: read
     # is repeated here.
@@ -70,15 +70,10 @@ jobs:
           fi
 
       - name: Publish to npm
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         # Re-run safe (mirrors PyPI's skip-existing): npm publish errors if the
         # version already exists, so re-driving a half-failed release would fail on
         # this leg. Skip when the exact version is already on the registry. WOR-846.
-        # NOTE: the zizmor suppression must live on the `run:` line, as a real YAML
-        # comment. Inside a `run: |` block a `#` is literal shell text, so zizmor
-        # never sees it and the finding fails the job.
-        run: | # zizmor: ignore[use-trusted-publishing]
+        run: |
           if npm view "worthless-mcp@${SEMVER}" version >/dev/null 2>&1; then
             echo "worthless-mcp@${SEMVER} already published — skipping (re-run safe)."
           else

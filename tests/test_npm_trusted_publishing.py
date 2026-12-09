@@ -33,6 +33,13 @@ def test_publish_job_runs_an_npm_that_supports_trusted_publishing() -> None:
     assert int(str(node["with"]["node-version"]).split(".")[0]) >= 24
 
 
+def test_publish_has_no_long_lived_token_to_fall_back_to() -> None:
+    # v0.3.19 proved OIDC works. With a token present, a broken trusted
+    # publisher silently fell back to it (0.3.17, 0.3.18). Without one, it fails.
+    assert "NPM_TOKEN" not in WORKFLOW.read_text()
+    assert "NODE_AUTH_TOKEN" not in WORKFLOW.read_text()
+
+
 def test_publish_stays_behind_the_release_environment() -> None:
     # The trusted publisher on npmjs.com names this environment; renaming it
     # breaks OIDC publishing.
