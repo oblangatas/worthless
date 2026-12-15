@@ -26,14 +26,13 @@ from pathlib import Path
 
 import pytest
 
+from tests.user_flows.helpers import free_port, worthless_bin
 from tests.user_flows.test_requests_proxied_live import (
     _TIMEOUT_BUDGET,
     _TIMEOUT_S,
     _await_proxied,
     _counters,
-    _free_port,
     _health,
-    _worthless_bin,
 )
 
 pytestmark = [
@@ -157,13 +156,13 @@ def _call_sdk(sdk: str, stream: bool) -> str:
 def test_sdk_via_base_url_is_proxied_and_billed_by_real_daemon(
     sdk: str, stream: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    binary = _worthless_bin()
+    binary = worthless_bin()
     if not binary.exists():  # pragma: no cover — depends on how the venv was built
         pytest.skip(f"no worthless console script at {binary}")
 
     _Provider.seen = []
-    upstream_port = _free_port()
-    proxy_port = _free_port()
+    upstream_port = free_port()
+    proxy_port = free_port()
     upstream = http.server.HTTPServer(("127.0.0.1", upstream_port), _Provider)
     threading.Thread(target=upstream.serve_forever, daemon=True).start()
 

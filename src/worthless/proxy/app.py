@@ -122,6 +122,12 @@ def _extract_alias_and_path(raw_path: str) -> tuple[str, str] | None:
 
     Returns ``(alias, api_path)`` or ``None`` if the first segment is not
     a valid alias (SR-09: alias comes from URL path, not disk scanning).
+
+    ``lock`` writes ``*_BASE_URL=.../<alias>/v1``; SDKs that append their own
+    ``/v1`` (Anthropic, Claude Code) then send ``/<alias>/v1/v1/...`` (WOR-1033).
+    One duplicated ``/v1`` is collapsed — exactly once, never looped — so the
+    exact-match adapter allowlist still decides; the upstream URL comes from the
+    stored base_url, never from this path.
     """
     parts = raw_path.strip("/").split("/", 1)
     if len(parts) < 2:
@@ -129,7 +135,10 @@ def _extract_alias_and_path(raw_path: str) -> tuple[str, str] | None:
     alias_candidate = parts[0]
     if not _ALIAS_RE.fullmatch(alias_candidate):
         return None
-    return alias_candidate, "/" + parts[1]
+    api_path = "/" + parts[1]
+    if api_path.startswith("/v1/v1/"):
+        api_path = api_path[3:]
+    return alias_candidate, api_path
 
 
 def _strip_worthless_headers(headers: dict[str, str]) -> dict[str, str]:
