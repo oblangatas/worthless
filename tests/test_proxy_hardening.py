@@ -1221,7 +1221,19 @@ class TestDuplicatedV1Collapse:
         encoded = await proxy_client.post(
             f"/{alias}/v1%2Fv1/chat/completions", headers=headers, content=body
         )
-        assert encoded.status_code == decoded.status_code
+        assert encoded.status_code == decoded.status_code == 200
+
+    @pytest.mark.parametrize("api_path", ["/v1/messages/count_tokens", "/v1/messages/batches"])
+    async def test_other_anthropic_endpoints_stay_refused(
+        self, proxy_client: httpx.AsyncClient, proxy_app, repo, api_path
+    ):
+        """The collapse widens nothing: only ``/v1/messages`` is on the allowlist."""
+        alias, shard_a = await self._enroll_anthropic(repo, proxy_app)
+        headers = {"x-api-key": shard_a}
+        reference = await proxy_client.post(f"/{alias}/v1/unknown", headers=headers, content=b"{}")
+        resp = await proxy_client.post(f"/{alias}/v1{api_path}", headers=headers, content=b"{}")
+        assert resp.status_code == reference.status_code == 401
+        assert resp.content == reference.content
 
     @pytest.mark.parametrize(
         "api_path",
@@ -1230,7 +1242,6 @@ class TestDuplicatedV1Collapse:
             "/V1/v1/chat/completions",
             "/v1//v1/chat/completions",
             "/v1/v1",
-            "/v1/v1/count_tokens",
         ],
     )
     async def test_non_exact_variants_get_uniform_401(

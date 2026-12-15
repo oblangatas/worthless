@@ -124,7 +124,7 @@ def _extract_alias_and_path(raw_path: str) -> tuple[str, str] | None:
     a valid alias (SR-09: alias comes from URL path, not disk scanning).
 
     ``lock`` writes ``*_BASE_URL=.../<alias>/v1``; SDKs that append their own
-    ``/v1`` (Anthropic, Claude Code) then send ``/<alias>/v1/v1/...`` (WOR-1033).
+    ``/v1`` (the Anthropic SDK) then send ``/<alias>/v1/v1/...`` (WOR-1033).
     One duplicated ``/v1`` is collapsed — exactly once, never looped — so the
     exact-match adapter allowlist still decides; the upstream URL comes from the
     stored base_url, never from this path.
