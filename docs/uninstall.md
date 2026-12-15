@@ -7,6 +7,15 @@ description: "How to remove Worthless cleanly — every locked key is restored b
 
 Removing Worthless is the exact reverse of installing it: **every key you locked is written back to your `.env` before anything is deleted.** You are never left holding a half-key.
 
+**First, check that you have version 0.3.19 or newer.** Older versions delete the key of any project you moved or deleted, without stopping.
+
+```bash
+worthless --version
+uv tool install --upgrade "worthless>=0.3.19"   # only if yours is older
+```
+
+Then:
+
 ```bash
 worthless uninstall
 ```
@@ -18,7 +27,9 @@ That single command:
 3. **Stops the running proxy daemon** (default port `8787`) if one is up.
 4. **Deletes `~/.worthless/`** (the local database and encryption key) and the encryption key held in your OS keychain.
 
-The order matters: Worthless **restores everything first, verifies it succeeded, then wipes.** If any recoverable key cannot be put back, it stops *before* deleting anything — so an uninstall can never strand a key it was able to recover.
+The order matters: Worthless **restores everything first, verifies it succeeded, then wipes.** If any recoverable key cannot be put back, it stops *before* deleting anything — so an uninstall never strands a key it was able to recover.
+
+**Check the count it prints.** `2 .env file(s) restored` should match the number of projects you locked. If `~/.worthless/worthless.db` was deleted, uninstall finds no keys, prints `0 .env file(s) restored`, and still finishes. Those keys cannot be recovered: rotate them at your provider.
 
 ## Flags
 
@@ -29,17 +40,18 @@ The order matters: Worthless **restores everything first, verifies it succeeded,
 
 ## When the install is broken
 
-If `~/.worthless/` is damaged — the encryption key is gone, or the database is corrupted — the locked keys can no longer be reconstructed. Uninstall refuses and tells you so, instead of crashing:
+If `~/.worthless/` is damaged (the encryption key is gone, or the database is corrupted), the locked keys can no longer be reconstructed. Uninstall refuses and tells you so, instead of crashing:
 
 ```bash
 $ worthless uninstall
-Can't read this Worthless install (the encryption key or database is missing/unreadable).
-Re-run with --force to wipe the remains.
+Can't read this Worthless install (WRTLS-118 (ORPHANED_SHARD_DATA)). It looks broken, so keys can't be restored.
+Re-run with --force to wipe the remains anyway — your real keys are unrecoverable from here; rotate them at your provider.
 ```
 
 ```bash
 $ worthless uninstall --force
-Worthless removed. The locked keys were unrecoverable — rotate them at your provider.
+--force: could not restore keys (broken install: …); wiping the remains anyway. Rotate your keys at the provider.
+Worthless uninstalled. 0 .env file(s) restored to their real keys; keychain entry and ~/.worthless removed.
 ```
 
 **`--force` on a broken install does not recover your keys.** It cleans the machine; the keys themselves are lost and must be rotated at the provider.
@@ -58,6 +70,8 @@ These keys can still be rescued, and uninstalling now would destroy them:
 
 - **You moved the project:** put it back at that path and run `worthless uninstall` again. You can move it afterwards.
 - **You deleted the project and don't need the key:** run `worthless revoke --alias <name>` for that key, then uninstall again. This destroys the stored half for good.
+
+- **You have a key that lost its link** (a bug in v0.3.7 to v0.3.14): uninstall stops for that too. Keep `~/.worthless`. Getting these keys back is being built.
 
 `--force` skips this check and destroys those keys.
 
@@ -78,10 +92,10 @@ For scripts and agents:
 
 | Code | Meaning |
 |------|---------|
-| `0` | Uninstall completed. |
-| `1` | Refused — confirmation declined, a non-interactive shell without `--yes`, or a broken install without `--force`. |
+| `0` | Uninstall completed, there was nothing to uninstall, or you answered no at the prompt. |
+| `1` | Refused — a non-interactive shell without `--yes`, a key that could not be restored, or a broken install without `--force`. |
 | `73` | Uninstall completed, but reverting the OpenClaw config partially failed — check `openclaw.json`. |
-| `103` | Stopped before removing Worthless — a key could not be restored, or could still be rescued. The output names it. |
+| `103` | Stopped before changing anything — a key could still be rescued. The output names it. Version 0.3.19 and newer. |
 
 ## The MCP server is separate
 

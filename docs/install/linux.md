@@ -147,17 +147,28 @@ Without `service install`, run `worthless up` manually after reboot.
 
 ## 7. Uninstall
 
-```bash
-# Put every real key back in its .env, then remove Worthless's data
-worthless uninstall
+**Use version 0.3.19 or newer.** Older versions delete the key of any project
+you moved or deleted.
 
-# Only after that succeeds: remove the program
+```bash
+# 1. Check the version. Older than 0.3.19? Upgrade with the second line
+worthless --version
+uv tool install --upgrade "worthless>=0.3.19"
+
+# 2. Put your real keys back in every .env, then remove Worthless's data
+worthless uninstall
+```
+
+Check that it says `uninstalled`, and that the number of `.env` files restored
+matches the projects you locked. Then remove the program:
+
+```bash
 uv tool uninstall worthless
 ```
 
 Do not delete `~/.worthless` by hand. It holds half of each locked key, and
-without it those keys cannot be recovered. If `worthless uninstall` stops, it
-has kept that data: follow what it prints, and see [Uninstall](/uninstall/).
+without it those keys cannot be recovered. If `worthless uninstall` refuses, it
+keeps that folder: follow what it prints, and see [Uninstall](/uninstall/).
 
 ## Common failures
 
@@ -217,5 +228,5 @@ limitations:
   - "Without service_install, manual `worthless up` after reboot"
   - "service_install is per-user; if app runs as a different user, install worthless under that user too"
   - "On servers with no DBus session, fernet key lives at ~/.worthless/.fernet-key (mode 0600)"
-  - "uv tool uninstall removes only the program. Run `worthless uninstall` first: it restores every key"
+  - "uv tool uninstall removes only the program. Run `worthless uninstall` (0.3.19 or newer) first: it restores your keys"
 ```
