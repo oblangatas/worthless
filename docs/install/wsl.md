@@ -153,19 +153,32 @@ Both behaviours were checked on real WSL 2.7.13 in CI.
 you moved or deleted.
 
 ```bash
-# 1. Check the version. Older than 0.3.19? Upgrade with the second line
 worthless --version
-uv tool install --upgrade "worthless>=0.3.19"
+```
 
-# 2. Put your real keys back in every .env, then remove Worthless's data
+If it is older, upgrade it the way you installed it:
+
+```bash
+uv tool install --upgrade "worthless>=0.3.19"   # worthless.sh installer, or uv
+pipx upgrade worthless                          # pipx
+pip install --upgrade "worthless>=0.3.19"       # pip, in the same environment
+```
+
+Run `worthless --version` again. **Do not continue until it says 0.3.19 or newer.**
+
+Then put your real keys back in every `.env` and remove Worthless's data:
+
+```bash
 worthless uninstall
 ```
 
 Check that it says `uninstalled`, and that the number of `.env` files restored
-matches the projects you locked. Then remove the program:
+matches the number you locked. Then remove the program, with the line that matches how you installed it:
 
 ```bash
-uv tool uninstall worthless
+uv tool uninstall worthless    # worthless.sh installer, or uv
+pipx uninstall worthless       # pipx
+pip uninstall worthless        # pip
 ```
 
 Do not delete `~/.worthless` by hand. It holds half of each locked key, and

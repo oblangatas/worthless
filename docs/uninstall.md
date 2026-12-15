@@ -11,8 +11,17 @@ Removing Worthless is the exact reverse of installing it: **every key you locked
 
 ```bash
 worthless --version
-uv tool install --upgrade "worthless>=0.3.19"   # only if yours is older
 ```
+
+If it is older, upgrade it the way you installed it:
+
+```bash
+uv tool install --upgrade "worthless>=0.3.19"   # worthless.sh installer, or uv
+pipx upgrade worthless                          # pipx
+pip install --upgrade "worthless>=0.3.19"       # pip, in the same environment
+```
+
+Run `worthless --version` again. **Do not continue until it says 0.3.19 or newer.**
 
 Then:
 
@@ -29,14 +38,14 @@ That single command:
 
 The order matters: Worthless **restores everything first, verifies it succeeded, then wipes.** If any recoverable key cannot be put back, it stops *before* deleting anything — so an uninstall never strands a key it was able to recover.
 
-**Check the count it prints.** `2 .env file(s) restored` should match the number of projects you locked. If `~/.worthless/worthless.db` was deleted, uninstall finds no keys, prints `0 .env file(s) restored`, and still finishes. Those keys cannot be recovered: rotate them at your provider.
+**Check the count it prints.** `2 .env file(s) restored` should match the number of `.env` files you locked. If `~/.worthless/worthless.db` was deleted, uninstall finds no keys, prints `0 .env file(s) restored`, and still finishes. Those keys cannot be recovered: rotate them at your provider.
 
 ## Flags
 
 | Flag | What it does |
 |------|--------------|
 | `--yes` | Skip the confirmation prompt. Use this in scripts, CI, and agents. In a non-interactive shell, uninstall refuses without `--yes` rather than guess. |
-| `--force` | Proceed even when the install is broken or a key can't be restored. This **widens what gets wiped** — it never skips restoring a key on a healthy install. |
+| `--force` | Proceed even when the install is broken or a key can't be restored. This **widens what gets wiped**: it still restores every key it can, and destroys the ones it can't, including keys of projects you moved or deleted. |
 
 ## When the install is broken
 
@@ -69,9 +78,11 @@ These keys can still be rescued, and uninstalling now would destroy them:
 ```
 
 - **You moved the project:** put it back at that path and run `worthless uninstall` again. You can move it afterwards.
-- **You deleted the project and don't need the key:** run `worthless revoke --alias <name>` for that key, then uninstall again. This destroys the stored half for good.
+- **You deleted the project and don't need the key:** run `worthless revoke --alias <name>` for that key, then uninstall again. This destroys the stored half for good. It asks first; scripts need `--yes`.
 
 - **You have a key that lost its link** (a bug in v0.3.7 to v0.3.14): uninstall stops for that too. Keep `~/.worthless`. Getting these keys back is being built.
+
+**One case does not stop:** the same key is also locked in another project that is still in place. Uninstall restores it there, skips the missing file with a warning, and finishes. If you moved that project, its `.env` keeps a value that no longer works: copy the real key into it.
 
 `--force` skips this check and destroys those keys.
 
@@ -84,7 +95,7 @@ worthless doctor          # human-readable
 worthless doctor --json   # machine-readable, for agents
 ```
 
-On a broken install, both report the problem and recommend `worthless uninstall --force` — neither crashes.
+If the encryption key is gone or the database is corrupted, both report the problem. If `worthless.db` is missing, doctor does not notice: it says `No issues found`.
 
 ## Exit codes
 
