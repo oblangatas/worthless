@@ -1,11 +1,11 @@
 ---
 title: "Uninstall"
-description: "How to remove Worthless cleanly — every locked key is restored before anything is deleted."
+description: "How to remove Worthless cleanly: your keys are restored before anything is deleted."
 ---
 
 # Uninstall
 
-Removing Worthless is the exact reverse of installing it: **every key you locked is written back to your `.env` before anything is deleted.** You are never left holding a half-key.
+Removing Worthless is the exact reverse of installing it: **your keys are written back to your `.env` files before anything is deleted.** This page lists the few cases where that can't happen, and what to do.
 
 **First, check that you have version 0.3.19 or newer.** Older versions delete the key of any project you moved or deleted, without stopping.
 
@@ -82,9 +82,9 @@ These keys can still be rescued, and uninstalling now would destroy them:
 
 - **You have a key that lost its link** (a bug in v0.3.7 to v0.3.14): uninstall stops for that too. Keep `~/.worthless`. Getting these keys back is being built.
 
-**One case does not stop:** the same key is also locked in another project that is still in place. Uninstall restores it there, skips the missing file with a warning, and finishes. If you moved that project, its `.env` keeps a value that no longer works: copy the real key into it.
-
 `--force` skips this check and destroys those keys.
+
+**One case does not stop:** the same key is also locked in another project that is still in place. Uninstall restores it there, skips the missing file with a warning, and finishes. If you moved that project, its `.env` keeps a value that no longer works: copy the real key into it.
 
 ## Diagnose first
 
