@@ -46,13 +46,20 @@ Worthless removed. The locked keys were unrecoverable — rotate them at your pr
 
 ## When a project was moved or deleted
 
-If you deleted a project whose `.env` was locked, that file is simply skipped with a warning — a missing file is never treated as a failed restore, and it never blocks the uninstall:
+If a locked `.env` is no longer where you locked it, its key may still be rescued. Uninstall stops before changing anything, names each key, and exits `103`:
 
 ```bash
 $ worthless uninstall
-Skipping a project whose file is gone (its key was already lost with the file)... done.
-Worthless removed.
+WRTLS-103: uninstall stopped. Nothing was changed.
+
+These keys can still be rescued, and uninstalling now would destroy them:
+  openai-f0b59093   its project moved or was deleted: /Users/you/b/.env
 ```
+
+- **You moved the project:** put it back at that path and run `worthless uninstall` again. You can move it afterwards.
+- **You deleted the project and don't need the key:** run `worthless revoke --alias <name>` for that key, then uninstall again. This destroys the stored half for good.
+
+`--force` skips this check and destroys those keys.
 
 ## Diagnose first
 
@@ -74,6 +81,7 @@ For scripts and agents:
 | `0` | Uninstall completed. |
 | `1` | Refused — confirmation declined, a non-interactive shell without `--yes`, or a broken install without `--force`. |
 | `73` | Uninstall completed, but reverting the OpenClaw config partially failed — check `openclaw.json`. |
+| `103` | Stopped before removing Worthless — a key could not be restored, or could still be rescued. The output names it. |
 
 ## The MCP server is separate
 

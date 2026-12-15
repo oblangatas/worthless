@@ -122,23 +122,19 @@ worthless service uninstall  # remove plist + bootout
 Without `service install`, you must run `worthless up` manually after
 every reboot.
 
-## 7. Uninstall (manual, until WOR-435 ships)
+## 7. Uninstall
 
 ```bash
-# Stop proxy
-worthless down
+# Put every real key back in its .env, then remove Worthless's data
+worthless uninstall
 
-# Remove binary
+# Only after that succeeds: remove the program
 uv tool uninstall worthless
-
-# Purge keychain entries (loop drains all)
-while security delete-generic-password -s worthless 2>/dev/null; do :; done
-
-# Wipe state
-rm -rf ~/.worthless
 ```
 
-After WOR-435 ships, this becomes one command: `worthless uninstall`.
+Do not delete `~/.worthless` by hand. It holds half of each locked key, and
+without it those keys cannot be recovered. If `worthless uninstall` stops, it
+has kept that data: follow what it prints, and see [Uninstall](/uninstall/).
 
 ## Common failures
 
@@ -198,5 +194,5 @@ service_install:
 limitations:
   - "Without service_install, manual `worthless up` after every reboot"
   - "First-lock popup requires user to click Always Allow"
-  - "uv tool uninstall doesn't purge keychain — WOR-435"
+  - "uv tool uninstall removes only the program. Run `worthless uninstall` first: it restores every key"
 ```

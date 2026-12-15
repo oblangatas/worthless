@@ -117,8 +117,8 @@ silently unlinked.
 
 **Symptom (macOS):** the OS keychain contains `fernet-key-<digest>`
 entries under the `worthless` service with no matching home dir on
-disk. Common cause: uninstalled Worthless via `rm -rf ~/.worthless`
-without running `worthless revoke` first.
+disk. Common cause: `~/.worthless` was deleted by hand instead of with
+`worthless uninstall`.
 
 **Command:**
 

@@ -147,16 +147,19 @@ It takes effect once WSL fully restarts: restart Windows, or run
 The trade-off: the distro then keeps using memory until you stop it.
 Both behaviours were checked on real WSL 2.7.13 in CI.
 
-## 7. Uninstall (manual, until WOR-435 ships)
+## 7. Uninstall
 
 ```bash
-worthless down
+# Put every real key back in its .env, then remove Worthless's data
+worthless uninstall
+
+# Only after that succeeds: remove the program
 uv tool uninstall worthless
-rm -rf ~/.worthless
 ```
 
-(WSL doesn't use Secret Service by default — no `secret-tool clear`
-needed.)
+Do not delete `~/.worthless` by hand. It holds half of each locked key, and
+without it those keys cannot be recovered. If `worthless uninstall` stops, it
+has kept that data: follow what it prints, and see [Uninstall](/uninstall/).
 
 ## Common failures specific to WSL
 
@@ -217,5 +220,5 @@ limitations:
   - "Run from WSL home (~), not /mnt/c/* (5-20× slower NTFS via 9P)"
   - "Native Windows unsupported — install.sh exits 20 with doc link"
   - "Manual `worthless up` after `wsl --shutdown` or Windows reboot — WOR-857 (systemd off by default in WSL; no unit type survives it)"
-  - "uv tool uninstall doesn't purge file-backed keystore — WOR-435"
+  - "uv tool uninstall removes only the program. Run `worthless uninstall` first: it restores every key"
 ```

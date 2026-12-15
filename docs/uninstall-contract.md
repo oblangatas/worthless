@@ -47,6 +47,7 @@ Honesty matters as much as the removal itself:
 | `0` | Uninstall completed. |
 | `1` | Refused — confirmation declined, a non-interactive shell without `--yes`, or a broken install without `--force`. |
 | `73` | Uninstall completed, but reverting the OpenClaw config partially failed — check `openclaw.json`. |
+| `103` | Stopped before removing Worthless — a key could not be restored, or could still be rescued. The output names it. |
 
 ## Verify it yourself
 
