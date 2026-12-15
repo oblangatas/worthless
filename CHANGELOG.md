@@ -7,7 +7,7 @@ All notable changes to Worthless are documented here. Format follows [Keep a Cha
 ### Fixed
 - **Message calls from the Anthropic SDK work after `worthless lock`** (WOR-1033, [#826](https://github.com/oblangatas/worthless/pull/826)).
   Before: every `messages` call from the official Anthropic SDK failed with 401. `lock` writes a base URL that ends in `/v1`, and the SDK adds `/v1/messages`, so the proxy got `/v1/v1/messages` and refused it.
-  Now: the proxy removes one duplicate `/v1`. Keys that are already locked work without a new `lock`.
+  Now: the proxy removes one duplicate `/v1`. Keys that are already locked work without a new `lock`. After you upgrade, restart the proxy: `worthless down`, then `worthless up` (or `worthless service start`).
 
   **Limits.**
   - Only `messages` calls work, with or without streaming. Token counting, batches, files and model lists are still refused with 401.
