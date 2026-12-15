@@ -421,6 +421,10 @@ def prepare_proxy_env(
     # receives the key via fd (secure) or keyring, never via env.
     # Without this, os.environ bleed-through leaks the key in /proc.
     full_env.pop("WORTHLESS_FERNET_KEY", None)
+    # uvicorn reads UVICORN_* as CLI flags: WORKERS/RELOAD spawn processes that
+    # import from the cwd, LOG_CONFIG loads a project file (worthless-x31h2).
+    for name in [k for k in full_env if k.upper().startswith("UVICORN_")]:
+        del full_env[name]
     if fernet_fd is not None:
         full_env["WORTHLESS_FERNET_FD"] = str(fernet_fd)
     # A value inherited from our own environment names an fd that isn't ours

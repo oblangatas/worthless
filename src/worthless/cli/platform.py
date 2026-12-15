@@ -24,7 +24,11 @@ IS_WINDOWS: bool = sys.platform == "win32"
 # Drop that entry before anything is imported. Only `sys` (built in, cannot be
 # shadowed) runs first. The cwd itself is kept: WORTHLESS_HOME may be relative.
 # `-E` drops PYTHON* env, so a project's `.envrc` PYTHONPATH=. can't put the
-# folder back before the boot runs (PR #813 security review). Not `-I`: that
+# folder back before the boot runs (PR #813 security review). The boot then
+# re-adds PYTHONPATH entries outside the project, at the END of sys.path, so a
+# PYTHONPATH-only install still starts but cannot shadow the stdlib or
+# site-packages. Known limit: an install on PYTHONPATH inside the project is
+# not seen. `-B` keeps PYTHONDONTWRITEBYTECODE (the Docker image sets it). Not `-I`: that
 # also drops user site-packages and breaks `pip install --user`. Known limit:
 # `-E` drops PYTHONUSERBASE too, so a custom user base is not seen by children.
 # runpy restores the `-c` __main__ after the module returns, so atexit code
@@ -35,6 +39,12 @@ _NO_CWD_BOOT = (
     "import sys\n"
     "if sys.path and sys.path[0] == '':\n"
     "    del sys.path[0]\n"
+    "import os\n"
+    "here = os.path.realpath(os.getcwd())\n"
+    "for p in os.environ.get('PYTHONPATH', '').split(os.pathsep):\n"
+    "    r = os.path.realpath(p) if p else here\n"
+    "    if r != here and not r.startswith(here + os.sep) and p not in sys.path:\n"
+    "        sys.path.append(p)\n"
     "import runpy\n"
     "runpy.run_module(sys.argv.pop(1), run_name='__main__', alter_sys=True)\n"
 )
@@ -42,7 +52,8 @@ _NO_CWD_BOOT = (
 
 def python_module_argv(module: str, *args: str) -> list[str]:
     """argv for ``python -m module args`` that never imports from the cwd."""
-    return [sys.executable, "-E", "-c", _NO_CWD_BOOT, module, *args]
+    no_pyc = ["-B"] if os.environ.get("PYTHONDONTWRITEBYTECODE") else []
+    return [sys.executable, "-E", *no_pyc, "-c", _NO_CWD_BOOT, module, *args]
 
 
 # Single source of truth for the "Platforms" section of the README. Referenced

@@ -110,7 +110,8 @@ def test_the_real_proxy_command_ignores_the_project(cloned_repo: Path) -> None:
 
 
 def test_the_proxy_child_uses_it() -> None:
-    assert process.proxy_cmd(8787)[:5] == python_module_argv("uvicorn")
+    want = python_module_argv("uvicorn")
+    assert process.proxy_cmd(8787)[: len(want)] == want
 
 
 def test_uvicorn_does_not_put_the_project_back_on_the_path() -> None:
@@ -136,3 +137,67 @@ def test_the_sidecar_child_uses_it(tmp_path: Path) -> None:
     ):
         sidecar_lifecycle.spawn_sidecar(tmp_path / "s.sock", MagicMock(), allowed_uid=0)
     assert seen["argv"] == python_module_argv("worthless.sidecar")
+
+
+def test_uvicorn_settings_from_the_shell_never_reach_the_proxy(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """UVICORN_WORKERS/RELOAD start extra processes that import from the cwd,
+    and UVICORN_LOG_CONFIG runs project code (PR #813 security review, live).
+    Mutation: drop the scrub in prepare_proxy_env -> red."""
+    for name in ("UVICORN_WORKERS", "UVICORN_RELOAD", "UVICORN_LOG_CONFIG", "UVICORN_APP_DIR"):
+        monkeypatch.setenv(name, "x")
+    env = process.prepare_proxy_env({"WORTHLESS_HOST": "127.0.0.1"}, None)
+    assert not [k for k in env if k.upper().startswith("UVICORN_")]
+
+
+def test_an_install_on_pythonpath_outside_the_project_still_starts(
+    cloned_repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`-E` ignores PYTHONPATH, which broke installs that live only there
+    (sidecar: 'No module named worthless'). Entries outside the project come
+    back, after the stdlib and site-packages, so they cannot shadow them.
+    Mutation: drop the PYTHONPATH loop in the boot -> red."""
+    lib = tmp_path / "outside-lib"
+    lib.mkdir()
+    (lib / "x31h2_probe.py").write_text("print('probe-ok')\n")
+    (lib / "json.py").write_text(_PLANTED)  # must lose to the stdlib json
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join([str(lib), str(cloned_repo / "worthless")]))
+    out = subprocess.run(
+        python_module_argv("x31h2_probe"), capture_output=True, text=True, timeout=30, check=False
+    )
+    assert out.stdout.strip() == "probe-ok", out.stderr
+    assert not (lib / "HIJACKED").exists()
+    out = subprocess.run(
+        python_module_argv("worthless", "--version"),
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert out.returncode == 0, out.stderr
+    assert not (cloned_repo / "HIJACKED").exists()
+    assert not (lib / "HIJACKED").exists()
+
+
+def test_a_project_folder_on_pythonpath_stays_off_the_path(
+    cloned_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A project's .envrc may name a folder inside it: that folder can hold a
+    module worthless only imports when present (an optional dependency)."""
+    (cloned_repo / "lib").mkdir()
+    (cloned_repo / "lib" / "x31h2_probe.py").write_text(_PLANTED)
+    monkeypatch.setenv("PYTHONPATH", "lib")
+    out = subprocess.run(
+        python_module_argv("x31h2_probe"), capture_output=True, text=True, timeout=30, check=False
+    )
+    assert not (cloned_repo / "HIJACKED").exists()
+    assert "No module named x31h2_probe" in out.stderr
+
+
+def test_dockers_no_bytecode_setting_survives(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`-E` drops PYTHONDONTWRITEBYTECODE, which the Docker image sets."""
+    monkeypatch.setenv("PYTHONDONTWRITEBYTECODE", "1")
+    assert "-B" in python_module_argv("worthless.sidecar")
+    monkeypatch.delenv("PYTHONDONTWRITEBYTECODE")
+    assert "-B" not in python_module_argv("worthless.sidecar")

@@ -275,7 +275,8 @@ class TestTheDefaultCommandStartsItself:
             start_supervised_proxy(
                 home_with_key, 8787, home_with_key.base_dir / "proxy.log", MagicMock()
             )
-        assert captured["cmd"][:5] == python_module_argv("worthless")
+        want = python_module_argv("worthless")
+        assert captured["cmd"][: len(want)] == want
 
     def test_python_dash_m_worthless_really_runs(self) -> None:
         """The spawn above is only real if `python -m worthless` is an entry point."""

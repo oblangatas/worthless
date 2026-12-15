@@ -86,7 +86,7 @@ ensure_proxy_port_free() {
   worthless down 2>/dev/null || true
   if command -v pgrep >/dev/null 2>&1; then
     local sidecar_pids
-    sidecar_pids="$(pgrep -f '[p]ython -m worthless\.sidecar' 2>/dev/null || true)"
+    sidecar_pids="$(pgrep -f '[w]orthless\.sidecar' 2>/dev/null || true)"
     if [[ -n "$sidecar_pids" ]]; then
       lp_step "kill orphan sidecar(s): ${sidecar_pids}"
       # shellcheck disable=SC2086
