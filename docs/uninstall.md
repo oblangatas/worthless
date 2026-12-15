@@ -95,7 +95,7 @@ worthless doctor          # human-readable
 worthless doctor --json   # machine-readable, for agents
 ```
 
-If the encryption key is gone or the database is corrupted, both report the problem. If `worthless.db` is missing, doctor does not notice: it says `No issues found`.
+If the encryption key is gone or the database is corrupted, both report the problem. If `worthless.db` is missing, doctor run outside your projects says `No issues found`. Run it inside a locked project and it warns that the key's record is missing.
 
 ## Exit codes
 
