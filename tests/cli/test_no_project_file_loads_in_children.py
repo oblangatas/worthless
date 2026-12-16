@@ -22,7 +22,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from worthless.cli import process, sidecar_lifecycle
+from worthless.cli import platform, process, sidecar_lifecycle
 from worthless.cli.platform import python_module_argv
 
 _PLANTED = "open('HIJACKED', 'w').write(__name__)\nraise SystemExit(3)\n"
@@ -151,48 +151,66 @@ def test_uvicorn_settings_from_the_shell_never_reach_the_proxy(
     assert not [k for k in env if k.upper().startswith("UVICORN_")]
 
 
-def test_an_install_on_pythonpath_outside_the_project_still_starts(
-    cloned_repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """`-E` ignores PYTHONPATH, which broke installs that live only there
-    (sidecar: 'No module named worthless'). Entries outside the project come
-    back, after the stdlib and site-packages, so they cannot shadow them.
-    Mutation: drop the PYTHONPATH loop in the boot -> red."""
-    lib = tmp_path / "outside-lib"
-    lib.mkdir()
-    (lib / "x31h2_probe.py").write_text("print('probe-ok')\n")
-    (lib / "json.py").write_text(_PLANTED)  # must lose to the stdlib json
-    monkeypatch.setenv("PYTHONPATH", os.pathsep.join([str(lib), str(cloned_repo / "worthless")]))
-    out = subprocess.run(
-        python_module_argv("x31h2_probe"), capture_output=True, text=True, timeout=30, check=False
-    )
-    assert out.stdout.strip() == "probe-ok", out.stderr
-    assert not (lib / "HIJACKED").exists()
-    out = subprocess.run(
-        python_module_argv("worthless", "--version"),
+def _run_probe(cwd: Path, pythonpath: str) -> subprocess.CompletedProcess:
+    env = {**os.environ, "PYTHONPATH": pythonpath}
+    return subprocess.run(
+        python_module_argv("x31h2_probe"),
+        cwd=cwd,
+        env=env,
         capture_output=True,
         text=True,
         timeout=30,
         check=False,
     )
-    assert out.returncode == 0, out.stderr
-    assert not (cloned_repo / "HIJACKED").exists()
-    assert not (lib / "HIJACKED").exists()
 
 
-def test_a_project_folder_on_pythonpath_stays_off_the_path(
-    cloned_repo: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("case", ["daemon-cwd-is-home", "parent-of-project", "cwd-is-root"])
+def test_no_pythonpath_entry_ever_reaches_a_child(
+    cloned_repo: Path, tmp_path: Path, case: str
 ) -> None:
-    """A project's .envrc may name a folder inside it: that folder can hold a
-    module worthless only imports when present (an optional dependency)."""
-    (cloned_repo / "lib").mkdir()
-    (cloned_repo / "lib" / "x31h2_probe.py").write_text(_PLANTED)
-    monkeypatch.setenv("PYTHONPATH", "lib")
+    """A planted module that worthless would import only if present (like an
+    optional httpx codec) never loads, whatever PYTHONPATH names. Each case
+    beat the round-2 'outside the project' rule (PR #813 security review, live).
+    Mutation: re-read PYTHONPATH in the boot -> red."""
+    if case == "parent-of-project":
+        # `..` makes the project importable under its own name.
+        proj = tmp_path / "x31h2_probe"
+        proj.mkdir()
+        (proj / "__init__.py").write_text(_PLANTED)
+        (proj / "__main__.py").write_text(_PLANTED)
+        cwd, pythonpath, marker_dir = proj, "..", proj
+    else:
+        (cloned_repo / "x31h2_probe.py").write_text(_PLANTED)
+        cwd = tmp_path if case == "daemon-cwd-is-home" else Path("/")
+        pythonpath, marker_dir = str(cloned_repo), cloned_repo
+    out = _run_probe(cwd, pythonpath)
+    assert not (marker_dir / "HIJACKED").exists()
+    assert not (cwd / "HIJACKED").exists()
+    assert "No module named x31h2_probe" in out.stderr, out.stderr
+
+
+def test_the_running_installs_folder_is_added_last(tmp_path: Path) -> None:
+    """A PYTHONPATH-only install still starts: the boot appends the folder this
+    worthless came from, after the stdlib, so a json.py there cannot win.
+    Mutation: drop the append -> red; insert at 0 -> red."""
+    root = tmp_path / "install-root"
+    root.mkdir()
+    (root / "x31h2_probe.py").write_text("import json\nprint('probe-ok', json.__file__)\n")
+    (root / "json.py").write_text(_PLANTED)
+    argv = python_module_argv("x31h2_probe")
+    argv[argv.index(platform._PKG_ROOT)] = str(root)
     out = subprocess.run(
-        python_module_argv("x31h2_probe"), capture_output=True, text=True, timeout=30, check=False
+        argv, cwd=tmp_path, capture_output=True, text=True, timeout=30, check=False
     )
-    assert not (cloned_repo / "HIJACKED").exists()
-    assert "No module named x31h2_probe" in out.stderr
+    assert out.stdout.startswith("probe-ok"), out.stderr
+    assert str(root) not in out.stdout  # the stdlib json loaded
+    assert not (root / "HIJACKED").exists()
+
+
+def test_the_folder_added_is_where_this_worthless_lives() -> None:
+    import worthless
+
+    assert Path(worthless.__file__).resolve().parent.parent == Path(platform._PKG_ROOT)
 
 
 def test_dockers_no_bytecode_setting_survives(monkeypatch: pytest.MonkeyPatch) -> None:
