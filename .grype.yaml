@@ -646,6 +646,29 @@ ignore:
     reason: "CPU DoS in CPAN::Meta::YAML. The module is not in the image: grype matches the perl source package, perl-base does not contain it. Measured 2026-12-15 on arm64 (fresh build, require fails) and amd64 (base file list, no CPAN path). Debian fix=not-fixed. Tracking WOR-1172."
     expiry: "2027-02-01"
 
+  # CVE-2026-151128 (code injection via load_remote/autoload_remote names) and
+  # CVE-2026-151129 (leading '::::' loads a file outside @INC): both in
+  # Module::Load < 0.40. New in grype's database 2026-12-14; turned `scan` red
+  # on 2026-12-16 with no code change. Same shape as CVE-2026-148636 above:
+  # grype matches the perl SOURCE package, perl-base does not ship the module.
+  # Measured 2026-12-17:
+  #   arm64, fresh --no-cache build of main 0bbb9a36: perl-base 5.40.1-6+deb13u1,
+  #     no perl-modules / libperl package; `find / -path '*Module/Load*'` empty;
+  #     `require Module::Load` fails, `require strict` loads.
+  #   amd64, exported file list of the pinned base image (5637 files): 0 paths
+  #     under Module/Load, perl-base/strict.pm present.
+  # Nothing in the image runs perl with caller-chosen module names either.
+  # Delete these once Debian ships a fix. If a perl-modules package ever enters
+  # the image, this argument is void.
+  - vulnerability: CVE-2026-151128
+    package: {name: perl-base, version: "5.40.1-6+deb13u1", type: deb}
+    reason: "Code injection in Module::Load < 0.40. The module is not in the image: grype matches the perl source package, perl-base does not contain it. Measured 2026-12-17 on arm64 (fresh build, require fails) and amd64 (base file list, no Module/Load path). Debian fix=not-fixed. Tracking worthless-b9y2f."
+    expiry: "2027-02-01"
+  - vulnerability: CVE-2026-151129
+    package: {name: perl-base, version: "5.40.1-6+deb13u1", type: deb}
+    reason: "File load outside @INC in Module::Load < 0.40. The module is not in the image: grype matches the perl source package, perl-base does not contain it. Measured 2026-12-17 on arm64 (fresh build, require fails) and amd64 (base file list, no Module/Load path). Debian fix=not-fixed. Tracking worthless-b9y2f."
+    expiry: "2027-02-01"
+
   # --- CVE-2026-14456 (QUIC server listener): waiver REMOVED 2026-11-18 -----
   # It argued bookworm's OpenSSL 3.0.20 had no QUIC server. The image has since
   # moved to trixie, and Debian fixed this CVE there in 3.5.7-1~deb13u2
