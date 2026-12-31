@@ -36,9 +36,9 @@ That single command:
 3. **Stops the running proxy daemon** (default port `8787`) if one is up.
 4. **Deletes `~/.worthless/`** (the local database and encryption key) and the encryption key held in your OS keychain.
 
-The order matters: Worthless **restores everything first, verifies it succeeded, then wipes.** If any recoverable key cannot be put back, it stops *before* deleting anything — so an uninstall never strands a key it was able to recover.
+The order matters: Worthless **restores everything first, verifies it succeeded, then wipes.** If any recoverable key cannot be put back, it stops *before* the wipe — so an uninstall never strands a key it was able to recover. Projects it already restored stay restored: their `.env` has the real key back, and their Worthless records are gone.
 
-**Check the count it prints.** `2 .env file(s) restored` should match the number of `.env` files you locked. If `~/.worthless/worthless.db` was deleted, uninstall finds no keys, prints `0 .env file(s) restored`, and still finishes. Those keys cannot be recovered: rotate them at your provider.
+**Check the count it prints.** `2 .env file(s) restored` should match the number of `.env` files you locked. The count covers this run only: if an earlier run stopped after restoring some files, the retry counts only the rest. If `~/.worthless/worthless.db` was deleted, uninstall finds no keys, prints `0 .env file(s) restored`, and still finishes. Those keys cannot be recovered: rotate them at your provider.
 
 ## Flags
 
