@@ -215,6 +215,9 @@ ignore:
   # healthcheck does urlopen() our own /healthz on localhost, so the response
   # is ours, not an attacker's. NOT covered: the CLI outside this image runs
   # the user's own Python, and pip in the image (never run at runtime).
+  # Measured on arm64 only; CI's amd64 `scan` job is the amd64 cross-check.
+  # The compose healthcheck's urlopen() follows HTTP_PROXY when one is set
+  # without NO_PROXY=localhost; compose sets none by default.
   - vulnerability: CVE-2026-147483
     package:
       name: python
