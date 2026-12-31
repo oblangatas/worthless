@@ -4,6 +4,28 @@ All notable changes to Worthless are documented here. Format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.3.20] — 2026-12-31
+
+### Security
+- **Files in a cloned repo can no longer run next to your key** ([#813](https://github.com/oblangatas/worthless/pull/813)).
+  Before: `worthless up` started its sidecar and proxy with the project folder first on their import path. A `json.py`, `secrets.py` or `worthless/` folder in that project loaded inside the process that holds your key shares (the sidecar) or your Fernet key (the proxy). A planted `worthless/` folder also crashed the sidecar.
+  Now: the sidecar and proxy do not import from the folder you start `worthless up` in. `PYTHON*` variables in your shell do not reach them. This also works on Python 3.10.
+
+  **Limits.**
+  - `PYTHONPATH=.` in your own shell (for example a direnv `.envrc`) still makes the `worthless` command itself import the folder. Only the sidecar and proxy are sealed.
+  - `python -m worthless up` started inside the project imports from the folder before this code runs. Use the `worthless` command.
+  - If worthless is installed in the project's own `.venv`, the Python interpreter itself is in the project. This fix does not help.
+  - `LD_PRELOAD` and `DYLD_INSERT_LIBRARIES` in your shell act below Python. This fix does not stop them.
+  - Packages you put on `PYTHONPATH` from another folder, and a custom `PYTHONUSERBASE` with `pip install --user worthless`, no longer reach the sidecar and proxy.
+
+### Fixed
+- **The Docker image no longer ships the 2 OpenSSL flaws listed under 0.3.19 Known issues** ([#825](https://github.com/oblangatas/worthless/pull/825)).
+  Before: the image had Debian's OpenSSL 3.5.9, without the fixes for CVE-2026-121482 and CVE-2026-107494.
+  Now: the image builds with OpenSSL 3.5.10, which has both fixes (DSA-6682-1).
+
+  **Limits.**
+  - The `cryptography` 50.0.2 package still bundles OpenSSL 4.0.3, which has both flaws. Worthless uses only Fernet, hashes and HKDF from it, and none of these reach the flaws.
+
 ## [0.3.19] — 2026-12-03
 
 ### Fixed
@@ -996,6 +1018,7 @@ First release published to PyPI. `pip install worthless` now works.
 - Gate evaluation strictly precedes shard reconstruction (SR-03).
 - Published artifacts built via PyPI trusted publishing (OIDC, no long-lived tokens).
 
+[0.3.20]: https://github.com/oblangatas/worthless/releases/tag/v0.3.20
 [0.3.19]: https://github.com/oblangatas/worthless/releases/tag/v0.3.19
 [0.3.18]: https://github.com/oblangatas/worthless/releases/tag/v0.3.18
 [0.3.17]: https://github.com/oblangatas/worthless/releases/tag/v0.3.17
