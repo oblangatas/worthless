@@ -63,6 +63,10 @@ because that sentence was not enforced, and the same bug shipped twice.
 - **A publisher failed for a reason outside the tagged code** — a token, a setting, a flaky runner.
   Fix that, then open that run → **Re-run failed jobs**. It asks for approval again. Never use
   **Run workflow**: a manual dispatch is a different event, and the Release step will not count it.
+- **npm publish fails with a 401/403/404 auth error** — npm has no stored token; it signs in through
+  GitHub (trusted publishing). Open https://www.npmjs.com/package/worthless-mcp/access and check the
+  trusted publisher: GitHub Actions, owner `oblangatas`, repository `worthless`, workflow
+  `publish-npm.yml`, environment `npm-publish`, "Allow npm publish" ticked. Fix it, then re-run.
 - **The code itself must change** — a CVE, a bug. A re-run replays the tagged commit, so it cannot
   pick up a fix. If neither PyPI nor npm has published this version yet, follow [Recovery](#recovery).
   If either has — neither ever accepts the same version twice — release a new version instead.
