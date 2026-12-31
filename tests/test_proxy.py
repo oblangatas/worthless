@@ -164,6 +164,27 @@ class TestExtractAliasAndPath:
         assert _extract_alias_and_path("/al@as/v1/foo") is None
         assert _extract_alias_and_path("/al as/v1/foo") is None
 
+    @pytest.mark.parametrize(
+        ("raw", "expected"),
+        [
+            # WOR-1033: lock writes /<alias>/v1 and the Anthropic SDK appends
+            # /v1/messages — one duplicated /v1 is collapsed.
+            ("/a/v1/v1/messages", "/v1/messages"),
+            ("/a/v1/v1/chat/completions", "/v1/chat/completions"),
+            # Exactly once: a third /v1 survives and stays unroutable.
+            ("/a/v1/v1/v1/messages", "/v1/v1/messages"),
+            # Not the exact prefix: left alone (adapter lookup rejects them).
+            ("/a/V1/v1/messages", "/V1/v1/messages"),
+            ("/a/v1//v1/messages", "/v1//v1/messages"),
+            ("/a/v1/v1", "/v1/v1"),
+            ("/a/v1/v1/", "/v1/v1"),
+        ],
+    )
+    def test_duplicated_v1_collapsed_exactly_once(self, raw, expected):
+        from worthless.proxy.app import _extract_alias_and_path
+
+        assert _extract_alias_and_path(raw) == ("a", expected)
+
 
 class TestHealthEndpoints:
     async def test_root_returns_ok(self, proxy_client: httpx.AsyncClient):

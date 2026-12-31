@@ -1131,6 +1131,143 @@ class TestPathNormalization:
         assert resp.status_code == 401
 
 
+class TestDuplicatedV1Collapse:
+    """WOR-1033: ``/<alias>/v1/v1/...`` (lock's ``/v1`` + the SDK's ``/v1``) routes.
+
+    The collapse only changes which adapter is picked; the upstream URL is
+    built from the stored base_url, and every non-exact variant still gets
+    the byte-identical uniform 401.
+    """
+
+    @staticmethod
+    async def _enroll_anthropic(repo, proxy_app) -> tuple[str, str]:
+        alias = "anthropic-key"
+        sr = split_key_fp("sk-ant-test-key-12345678901234", prefix="sk-ant-", provider="anthropic")
+        shard = StoredShard(
+            shard_b=bytearray(sr.shard_b),
+            commitment=bytearray(sr.commitment),
+            nonce=bytearray(sr.nonce),
+            provider="anthropic",
+        )
+        await repo.store(
+            alias,
+            shard,
+            prefix=sr.prefix,
+            charset=sr.charset,
+            base_url="https://api.anthropic.com/v1",
+        )
+        pin_shard_b(proxy_app, alias, sr.shard_b)
+        return alias, sr.shard_a.decode("utf-8")
+
+    @respx.mock
+    async def test_anthropic_double_v1_routes_to_stored_upstream(
+        self, proxy_client: httpx.AsyncClient, proxy_app, repo, caplog
+    ):
+        alias, shard_a = await self._enroll_anthropic(repo, proxy_app)
+        good = respx.post("https://api.anthropic.com/v1/messages").mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "id": "m",
+                    "type": "message",
+                    "role": "assistant",
+                    "content": [],
+                    "model": "c",
+                    "usage": {"input_tokens": 1, "output_tokens": 1},
+                },
+            )
+        )
+        bad = respx.post(url__regex=r".*/v1/v1/.*").mock(return_value=httpx.Response(599))
+        with caplog.at_level(logging.DEBUG):
+            resp = await proxy_client.post(
+                f"/{alias}/v1/v1/messages?beta=true",
+                headers={"x-api-key": shard_a, "content-type": "application/json"},
+                content=b'{"model": "c", "max_tokens": 1, "messages": []}',
+            )
+        assert resp.status_code == 200
+        assert good.call_count == 1
+        assert bad.call_count == 0
+        # httpx logs the test client's own request URL; only our logs count.
+        assert not any(
+            "v1/v1" in r.getMessage() for r in caplog.records if r.name.startswith("worthless")
+        )
+
+    @respx.mock
+    async def test_openai_double_v1_routes(self, proxy_client: httpx.AsyncClient, enrolled_alias):
+        alias, shard_a, _ = enrolled_alias
+        respx.post("https://api.openai.com/v1/chat/completions").mock(
+            return_value=httpx.Response(200, json={"choices": [], "usage": {"total_tokens": 1}})
+        )
+        resp = await proxy_client.post(
+            f"/{alias}/v1/v1/chat/completions",
+            headers={"authorization": f"Bearer {shard_a}", "content-type": "application/json"},
+            content=b'{"model": "gpt-4", "messages": []}',
+        )
+        assert resp.status_code == 200
+
+    @respx.mock
+    async def test_encoded_slash_behaves_like_decoded(
+        self, proxy_client: httpx.AsyncClient, enrolled_alias
+    ):
+        alias, shard_a, _ = enrolled_alias
+        respx.post("https://api.openai.com/v1/chat/completions").mock(
+            return_value=httpx.Response(200, json={"choices": [], "usage": {"total_tokens": 1}})
+        )
+        headers = {"authorization": f"Bearer {shard_a}", "content-type": "application/json"}
+        body = b'{"model": "gpt-4", "messages": []}'
+        decoded = await proxy_client.post(
+            f"/{alias}/v1/v1/chat/completions", headers=headers, content=body
+        )
+        encoded = await proxy_client.post(
+            f"/{alias}/v1%2Fv1/chat/completions", headers=headers, content=body
+        )
+        assert encoded.status_code == decoded.status_code == 200
+
+    @pytest.mark.parametrize("api_path", ["/v1/messages/count_tokens", "/v1/messages/batches"])
+    async def test_other_anthropic_endpoints_stay_refused(
+        self, proxy_client: httpx.AsyncClient, proxy_app, repo, api_path
+    ):
+        """The collapse widens nothing: only ``/v1/messages`` is on the allowlist."""
+        alias, shard_a = await self._enroll_anthropic(repo, proxy_app)
+        headers = {"x-api-key": shard_a}
+        reference = await proxy_client.post(f"/{alias}/v1/unknown", headers=headers, content=b"{}")
+        resp = await proxy_client.post(f"/{alias}/v1{api_path}", headers=headers, content=b"{}")
+        assert resp.status_code == reference.status_code == 401
+        assert resp.content == reference.content
+
+    @pytest.mark.parametrize(
+        "api_path",
+        [
+            "/v1/v1/v1/chat/completions",
+            "/V1/v1/chat/completions",
+            "/v1//v1/chat/completions",
+            "/v1/v1",
+        ],
+    )
+    async def test_non_exact_variants_get_uniform_401(
+        self, proxy_client: httpx.AsyncClient, enrolled_alias, api_path
+    ):
+        alias, shard_a, _ = enrolled_alias
+        headers = {"authorization": f"Bearer {shard_a}"}
+        reference = await proxy_client.post(f"/{alias}/v1/unknown", headers=headers, content=b"{}")
+        resp = await proxy_client.post(f"/{alias}{api_path}", headers=headers, content=b"{}")
+        assert resp.status_code == reference.status_code == 401
+        assert resp.content == reference.content
+
+    async def test_unknown_alias_double_v1_same_body_as_single(
+        self, proxy_client: httpx.AsyncClient
+    ):
+        headers = {"x-api-key": "sk-ant-whatever-000000000000"}
+        single = await proxy_client.post(
+            "/no-such-alias/v1/messages", headers=headers, content=b"{}"
+        )
+        double = await proxy_client.post(
+            "/no-such-alias/v1/v1/messages", headers=headers, content=b"{}"
+        )
+        assert single.status_code == double.status_code == 401
+        assert single.content == double.content
+
+
 class TestAntiEnumeration:
     async def test_unknown_endpoint_returns_401_not_404(
         self, proxy_client: httpx.AsyncClient, enrolled_alias
