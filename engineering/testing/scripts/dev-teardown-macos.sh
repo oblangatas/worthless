@@ -13,13 +13,13 @@ PLIST="${HOME}/Library/LaunchAgents/dev.worthless.proxy.plist"
 kill_sidecar_orphans() {
   command -v pgrep >/dev/null 2>&1 || return 0
   local pids
-  pids="$(pgrep -f '[p]ython -m worthless\.sidecar' 2>/dev/null || true)"
+  pids="$(pgrep -f '[w]orthless\.sidecar' 2>/dev/null || true)"
   [[ -n "$pids" ]] || return 0
   lp_step "killing orphan sidecar PID(s): ${pids}"
   # shellcheck disable=SC2086
   kill -TERM ${pids} 2>/dev/null || true
   sleep 0.5
-  pids="$(pgrep -f '[p]ython -m worthless\.sidecar' 2>/dev/null || true)"
+  pids="$(pgrep -f '[w]orthless\.sidecar' 2>/dev/null || true)"
   if [[ -n "$pids" ]]; then
     # shellcheck disable=SC2086
     kill -KILL ${pids} 2>/dev/null || true

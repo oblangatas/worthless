@@ -18,6 +18,47 @@ from worthless.cli.errors import ErrorCode, WorthlessError
 
 IS_WINDOWS: bool = sys.platform == "win32"
 
+# `python -m X` puts the cwd first on sys.path, and worthless runs in the user's
+# project: a cloned repo's json.py or worthless/ package would load inside the
+# proxy (gets the Fernet key) or the sidecar (holds the shares) — worthless-x31h2.
+# Drop that entry before anything is imported. Only `sys` (built in, cannot be
+# shadowed) runs first. The cwd itself is kept: WORTHLESS_HOME may be relative.
+# `-E` drops PYTHON* env, so a project's `.envrc` PYTHONPATH can't put the
+# folder back before the boot runs (PR #813 security review). PYTHONPATH is
+# never re-read: any rule for "which entries are outside the project" can be
+# fooled (the daemon's cwd is the home, not the project; `..` makes the project
+# importable by its own name; cwd `/`). Instead the boot appends ONE folder:
+# the one this worthless was imported from, which the parent already trusts.
+# A PYTHONPATH-only install still starts; appended last, it cannot shadow the
+# stdlib or site-packages. `-B` keeps PYTHONDONTWRITEBYTECODE (the Docker image
+# sets it). Not `-I`: that also drops user site-packages and breaks
+# `pip install --user`. Known limit: `-E` drops PYTHONUSERBASE too, so a custom
+# user base is not seen by children.
+# runpy restores the `-c` __main__ after the module returns, so atexit code
+# sees `__main__.__spec__ is None` where `-m` would show the module; nothing
+# in worthless reads it.
+# ponytail: `-P` does this natively; switch when the floor is 3.11 (worthless-56do).
+_NO_CWD_BOOT = (
+    "import sys\n"
+    "if sys.path and sys.path[0] == '':\n"
+    "    del sys.path[0]\n"
+    "root = sys.argv.pop(1)\n"
+    "if root not in sys.path:\n"
+    "    sys.path.append(root)\n"
+    "import runpy\n"
+    "runpy.run_module(sys.argv.pop(1), run_name='__main__', alter_sys=True)\n"
+)
+
+# The folder holding the `worthless` package this process imported.
+_PKG_ROOT = str(Path(__file__).resolve().parents[2])
+
+
+def python_module_argv(module: str, *args: str) -> list[str]:
+    """argv for ``python -m module args`` that never imports from the cwd."""
+    no_pyc = ["-B"] if os.environ.get("PYTHONDONTWRITEBYTECODE") else []
+    return [sys.executable, "-E", *no_pyc, "-c", _NO_CWD_BOOT, _PKG_ROOT, module, *args]
+
+
 # Single source of truth for the "Platforms" section of the README. Referenced
 # from the native-Windows error message so a rename or repo move only needs a
 # change in one place.
