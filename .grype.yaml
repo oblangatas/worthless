@@ -201,6 +201,28 @@ ignore:
     reason: "getaddrinfo() null-byte truncation in CPython. Re-measured 2026-11-26 (grype 0.114.0, DB built 2026-11-26): still Medium, fixed only in 3.16.0, matched on python 3.13.18 in a fresh arm64 build of v0.3.18 and in ghcr worthless-proxy:0.3.18 amd64. python:3.13-slim-trixie pulled 2026-11-26 (digest 7249d558) is still 3.13.18, so there is no newer 3.13 base. The 3.13 backport GH-160974 is still OPEN (read 2026-11-26). NVD's '< 3.16.0' range will match even a fixed 3.13.x. Unreachable: httpx refuses a NUL in host/port before lookup, and host/port come only from the stored or registered base_url; tests/test_upstream_host_reachability.py and test_proxy.py's host-steering test pass on 2026-11-26. Tracking WOR-1108."
     expiry: "2027-01-12"  # re-measured 2026-11-26 (worthless-kpkkm); staggered, re-measure before extending.
 
+  # CVE-2026-147483 (http.client picks one of several Content-Length headers in
+  # a response). Measured 2026-12-31, grype 0.114.0, DB built 2026-12-31 06:20
+  # UTC, on an arm64 image built locally from main 4d9cd635: Medium, fixed only
+  # in 3.16.0, matched on python 3.13.18; python:3.13-slim-trixie is still
+  # 3.13.18. Unreachable in the image: every upstream call goes through httpx ->
+  # httpcore -> h11, never http.client, and h11 0.16.0 in the image rejects a
+  # response with two different Content-Length headers ("conflicting
+  # Content-Length headers", tested in the image 2026-12-31). Worthless's only
+  # stdlib use is urllib.request.getproxies() in proxy/upstream.py, which reads
+  # proxy settings and sends nothing. The image HEALTHCHECK is
+  # worthless.sidecar.health (a unix-socket probe); deploy/docker-compose.yml's
+  # healthcheck does urlopen() our own /healthz on localhost, so the response
+  # is ours, not an attacker's. NOT covered: the CLI outside this image runs
+  # the user's own Python, and pip in the image (never run at runtime).
+  - vulnerability: CVE-2026-147483
+    package:
+      name: python
+      version: 3.13.18
+      type: binary
+    reason: "http.client accepts one of several Content-Length headers in a response (response splitting behind a proxy). Measured 2026-12-31 (grype 0.114.0, DB built 2026-12-31): Medium, fixed only in 3.16.0, matched on python 3.13.18 in an arm64 build of main 4d9cd635; no newer 3.13 base. Unreachable: upstream traffic is httpx -> httpcore -> h11, and the image's h11 0.16.0 rejects conflicting Content-Length (tested 2026-12-31). The only stdlib use is urllib.request.getproxies(), which sends no request; the compose healthcheck reads our own /healthz. Tracking worthless-vxqc8."
+    expiry: "2027-02-01"  # measured 2026-12-31 (worthless-vxqc8); re-measure before extending.
+
   # RE-MEASURED 2026-11-26 (worthless-kpkkm), for this block and
   # CVE-2026-116566 above: grype 0.114.0 (DB built 2026-11-26) still matches all
   # four on python 3.13.18, Medium, fixed only in 3.16.0, both on a fresh arm64
