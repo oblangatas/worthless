@@ -16,7 +16,7 @@ All notable changes to Worthless are documented here. Format follows [Keep a Cha
   - `python -m worthless up` started inside the project imports from the folder before this code runs. Use the `worthless` command.
   - If worthless is installed in the project's own `.venv`, the Python interpreter itself is in the project. This fix does not help.
   - `LD_PRELOAD` and `DYLD_INSERT_LIBRARIES` in your shell act below Python. This fix does not stop them.
-  - Packages you put on `PYTHONPATH` from another folder, and a custom `PYTHONUSERBASE` with `pip install --user worthless`, no longer reach the sidecar and proxy.
+  - Packages you put on `PYTHONPATH` from another folder no longer reach the sidecar and proxy.
 
 ### Fixed
 - **The Docker image no longer ships the 2 OpenSSL flaws listed under 0.3.19 Known issues** ([#825](https://github.com/oblangatas/worthless/pull/825)).
@@ -28,7 +28,7 @@ All notable changes to Worthless are documented here. Format follows [Keep a Cha
 
 ### Known issues
 - **The Docker image ships Python 3.13.18, which has CVE-2026-147483** ([#835](https://github.com/oblangatas/worthless/pull/835)).
-  Python's `http.client` accepts one of several `Content-Length` headers in a response. Python rates it Medium. The fix is only in Python 3.16.0; there is no 3.13 fix yet.
+  Python's `http.client` accepts one of several `Content-Length` headers in a response. The scanner rates it Medium. The advisory lists every Python before 3.16.0 as affected, and no 3.13 release fixes it yet.
   The proxy does not use `http.client`. Its calls to your provider go through httpx and h11, and h11 rejects a response with two different `Content-Length` headers.
 
   **Limits.**
