@@ -220,8 +220,9 @@ services:
   without server-side shard B + cap gate, and requests are bounded by
   your spend cap. This is the *active* key, so the [retired-key
   tripwire](/security/#retired-key-tripwire-decoy) does not fire on it —
-  re-lock (`worthless lock`) to retire the exposed shard-A and catch
-  any further replay.
+  run `worthless unlock` then `worthless lock` to retire the exposed
+  shard-A and catch any further replay (`worthless lock` alone leaves it
+  live; see [Recovery](/recovery/#if-your-env-may-have-leaked)).
 - Image supply chain. Use the cosign-signed image (regex must match
   the publish workflow's Fulcio SAN exactly — workflow path is the
   `LOAD-BEARING` filename `publish-docker.yml`):
@@ -233,8 +234,8 @@ services:
 - `env_file: .env` puts shard A + proxy URL into the container's
   process env, visible to anyone in the host's `docker` group via
   `docker inspect <container>`. Shard A alone is cryptographically
-  harmless (it's the active key — re-lock to retire it if this
-  concerns you, see above); the URL leak is fine for `127.0.0.1` and
+  harmless (it's the active key — unlock then lock to retire it if
+  this concerns you, see above); the URL leak is fine for `127.0.0.1` and
   minor for `host.docker.internal`. For Scenario C team-server URLs,
   this matters — restrict `docker` group access on shared hosts.
 
