@@ -26,6 +26,16 @@ All notable changes to Worthless are documented here. Format follows [Keep a Cha
   **Limits.**
   - The `cryptography` 50.0.2 package still bundles OpenSSL 4.0.3, which has both flaws. Worthless uses only Fernet, hashes and HKDF from it, and none of these reach the flaws.
 
+### Known issues
+- **The Docker image ships Python 3.13.18, which has CVE-2026-147483** ([#835](https://github.com/oblangatas/worthless/pull/835)).
+  Python's `http.client` accepts one of several `Content-Length` headers in a response. Python rates it Medium. The fix is only in Python 3.16.0; there is no 3.13 fix yet.
+  The proxy does not use `http.client`. Its calls to your provider go through httpx and h11, and h11 rejects a response with two different `Content-Length` headers.
+
+  **Limits.**
+  - The `worthless` CLI outside Docker runs on your own Python. If that Python is affected, the CLI is affected the same way.
+  - The healthcheck in `deploy/docker-compose.yml` uses `urllib`. If you set `HTTP_PROXY` in `docker-compose.env` without `NO_PROXY=localhost`, that proxy can make the container show healthy or unhealthy. No key goes through that request.
+  - The scan exemption for this CVE in `.grype.yaml` expires on 2027-02-05. After that the scan fails until it is fixed or argued again.
+
 ## [0.3.19] — 2026-12-03
 
 ### Fixed
