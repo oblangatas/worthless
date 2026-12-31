@@ -224,7 +224,7 @@ ignore:
       version: 3.13.18
       type: binary
     reason: "http.client accepts one of several Content-Length headers in a response (response splitting behind a proxy). Measured 2026-12-31 (grype 0.114.0, DB built 2026-12-31): Medium, fixed only in 3.16.0, matched on python 3.13.18 in an arm64 build of main 4d9cd635; no newer 3.13 base. Unreachable: upstream traffic is httpx -> httpcore -> h11, and the image's h11 0.16.0 rejects conflicting Content-Length (tested 2026-12-31). The only stdlib use is urllib.request.getproxies(), which sends no request; the compose healthcheck reads our own /healthz. Tracking worthless-vxqc8."
-    expiry: "2027-02-01"  # measured 2026-12-31 (worthless-vxqc8); re-measure before extending.
+    expiry: "2027-02-05"  # measured 2026-12-31 (worthless-vxqc8); own date, staggered; re-measure before extending.
 
   # RE-MEASURED 2026-11-26 (worthless-kpkkm), for this block and
   # CVE-2026-116566 above: grype 0.114.0 (DB built 2026-11-26) still matches all
