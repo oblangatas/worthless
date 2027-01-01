@@ -147,16 +147,43 @@ It takes effect once WSL fully restarts: restart Windows, or run
 The trade-off: the distro then keeps using memory until you stop it.
 Both behaviours were checked on real WSL 2.7.13 in CI.
 
-## 7. Uninstall (manual, until WOR-435 ships)
+## 7. Uninstall
+
+**Use version 0.3.19 or newer.** Older versions delete the key of any project
+you moved or deleted.
 
 ```bash
-worthless down
-uv tool uninstall worthless
-rm -rf ~/.worthless
+worthless --version
 ```
 
-(WSL doesn't use Secret Service by default — no `secret-tool clear`
-needed.)
+If it is older, upgrade it the way you installed it:
+
+```bash
+uv tool install --upgrade "worthless>=0.3.19"   # worthless.sh installer, or uv
+pipx upgrade worthless                          # pipx
+pip install --upgrade "worthless>=0.3.19"       # pip, in the same environment
+```
+
+Run `worthless --version` again. **Do not continue until it says 0.3.19 or newer.**
+
+Then put your real keys back in every `.env` and remove Worthless's data:
+
+```bash
+worthless uninstall
+```
+
+Check that it says `uninstalled`, and that the number of `.env` files restored
+matches the number you locked. Then remove the program, with the line that matches how you installed it:
+
+```bash
+uv tool uninstall worthless    # worthless.sh installer, or uv
+pipx uninstall worthless       # pipx
+pip uninstall worthless        # pip
+```
+
+Do not delete `~/.worthless` by hand. It holds half of each locked key, and
+without it those keys cannot be recovered. If `worthless uninstall` refuses, it
+keeps that folder: follow what it prints, and see [Uninstall](/uninstall/).
 
 ## Common failures specific to WSL
 
@@ -217,5 +244,5 @@ limitations:
   - "Run from WSL home (~), not /mnt/c/* (5-20× slower NTFS via 9P)"
   - "Native Windows unsupported — install.sh exits 20 with doc link"
   - "Manual `worthless up` after `wsl --shutdown` or Windows reboot — WOR-857 (systemd off by default in WSL; no unit type survives it)"
-  - "uv tool uninstall doesn't purge file-backed keystore — WOR-435"
+  - "uv tool uninstall removes only the program. Run `worthless uninstall` (0.3.19 or newer) first: it restores your keys"
 ```
