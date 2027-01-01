@@ -30,6 +30,12 @@ HOOK = (
 )
 
 
+# A live .grype.yaml entry (Module::Load, perl-base pinned at this version).
+# Re-point both when it is deleted.
+ARGUED_CVE = "CVE-2026-151128"
+ARGUED_PERL_VERSION = "5.40.1-6+deb13u1"
+
+
 def _match(cve: str, severity: str, state: str, package: str = "libfake1") -> dict:
     return {
         "vulnerability": {"id": cve, "severity": severity, "fix": {"state": state, "versions": []}},
@@ -88,9 +94,13 @@ def test_argued_cve_is_silenced(tmp_path: Path) -> None:
     """A CVE with a dated .grype.yaml entry must not gate.
 
     Uses a real entry from the repo's own config, so this breaks if the perl
-    arguments are ever deleted without also fixing the finding.
+    arguments are ever deleted without also fixing the finding. The finding is
+    the shape the shipped image produced on 2026-12-31: perl-base at the exact
+    version the entry pins.
     """
-    result = _run(tmp_path, [_match("CVE-2026-12087", "Critical", "not-fixed", "perl-base")])
+    match = _match(ARGUED_CVE, "Critical", "not-fixed", "perl-base")
+    match["artifact"]["version"] = ARGUED_PERL_VERSION
+    result = _run(tmp_path, [match])
     assert result.returncode == 0
 
 
@@ -101,13 +111,19 @@ def test_an_argument_does_not_travel_to_another_package(tmp_path: Path) -> None:
     about the CVE. If that same id later surfaces against python, nobody has
     examined it and the build must go red. An earlier version of this gate
     matched on CVE id alone and would have waved this through.
+
+    Same id and version as the silenced case above, so only the package name
+    differs. If the entry is deleted, that test fails first, which stops this
+    one from passing for the wrong reason.
     """
-    result = _run(tmp_path, [_match("CVE-2026-12087", "Critical", "not-fixed", "python")])
+    match = _match(ARGUED_CVE, "Critical", "not-fixed", "python")
+    match["artifact"]["version"] = ARGUED_PERL_VERSION
+    result = _run(tmp_path, [match])
     assert result.returncode == 1, (
         "an argument written about perl-base silenced the same CVE on python; "
         "package scope is being dropped"
     )
-    assert "CVE-2026-12087" in (result.stdout + result.stderr)
+    assert ARGUED_CVE in (result.stdout + result.stderr)
 
 
 def test_the_gate_can_actually_fail(tmp_path: Path) -> None:

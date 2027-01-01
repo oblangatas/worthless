@@ -1250,32 +1250,12 @@ def test_the_repos_own_config_scopes_every_waiver() -> None:
     assert unscoped == [], unscoped
 
 
-def test_the_libstdcpp_waivers_stay_version_pinned() -> None:
-    """These two cannot be scoped by name, so the version pin is their only bound.
-
-    `libstdc++6` contains a `+`, so naming it is rejected; the entries are scoped
-    `type: deb` plus an exact version instead. MEASURED by contrast on grype
-    0.114.0 that grype honours the version — the rule at 14.2.0-19 suppressed 3
-    of 3 matches, at 99.9.9-99 it suppressed 0 of 3. That is what stops the
-    waiver outliving the fix: it goes silent the moment Debian bumps the package.
-
-    Drop the `version` and the entry silently becomes an open-ended suppression
-    of that CVE across every Debian package, expiry date notwithstanding. This
-    pins the bound so that edit fails loudly instead.
-    """
-    rules = yaml.safe_load((REPO / ".grype.yaml").read_text())["ignore"]
-    by_cve = {r.get("vulnerability"): r for r in rules if isinstance(r, dict)}
-
-    for cve in ("CVE-2026-102010", "CVE-2026-95619"):
-        rule = by_cve.get(cve)
-        assert rule, f"{cve} is no longer waived — delete this test with the entry"
-        pkg = rule.get("package") or {}
-        assert pkg.get("type") == "deb", f"{cve}: lost its type scope: {pkg!r}"
-        assert pkg.get("version"), (
-            f"{cve}: lost its `version` pin. Without it this waiver suppresses the CVE "
-            f"on every Debian package for as long as the expiry allows, including after "
-            f"Debian ships a fix. Re-pin it, or argue the entry afresh."
-        )
+# The libstdc++ pair (CVE-2026-102010, CVE-2026-95619) had a test here pinning
+# its `type: deb` + `version` scope. Both entries were deleted 2026-12-31
+# (worthless-kpkkm: Debian now marks them wont-fix, so neither gate fails on
+# them), and the test went with them, as it asked. The rule it guarded, that a
+# type-only scope must carry a version, is enforced for every entry by
+# test_a_type_scope_without_a_version_is_rejected.
 
 
 TRIXIE_OPENSSL_PACKAGES = {"openssl", "libssl3t64", "openssl-provider-legacy"}
