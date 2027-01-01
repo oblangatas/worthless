@@ -702,3 +702,47 @@ class TestRetiredDecoyTripwire:
         assert asyncio.run(repo.is_known_decoy(captured["shard_a"])), (
             "Once the final enrollment is unlocked the shard-A is retired."
         )
+
+    def test_relock_alone_keeps_shard_a_unlock_then_lock_swaps_it(self, tmp_path: Path) -> None:
+        """Pins the docs/recovery.md leaked-.env steps to the code.
+
+        ``lock`` on an already-locked .env leaves the half in it untouched (it is
+        still the live bearer). Only ``unlock`` then ``lock`` swaps it: unlock
+        retires the old half into the tripwire and lock writes a new, different one.
+        """
+        home = ensure_home(tmp_path / ".worthless")
+        env_file = tmp_path / ".env"
+        key = "sk-proj-a3x7bK9mQ2rT4vU5wE1dF6gH8jL0pN2sR"
+        env_file.write_text(f"OPENAI_API_KEY={key}\n")
+
+        def _half_in_env() -> str:
+            for line in env_file.read_text().splitlines():
+                if line.startswith("OPENAI_API_KEY="):
+                    return line.split("=", 1)[1]
+            raise AssertionError("OPENAI_API_KEY missing from .env")
+
+        repo = ShardRepository(str(home.db_path), home.fernet_key)
+        assert _lock_keys(env_file, home) == 1
+        asyncio.run(repo.initialize())
+        old_half = _half_in_env()
+        assert old_half != key
+
+        # lock on a locked .env is a no-op for that key: same half, not retired.
+        _lock_keys(env_file, home)
+        assert _half_in_env() == old_half, "lock alone must not change the half"
+        assert not asyncio.run(repo.is_known_decoy(old_half))
+
+        conn = sqlite3.connect(str(home.db_path))
+        try:
+            aliases = [r[0] for r in conn.execute("SELECT key_alias FROM shards")]
+        finally:
+            conn.close()
+        asyncio.run(_unlock_batch(aliases, home, repo, env_file))
+        assert _half_in_env() == key, "unlock must put the real key back"
+        assert asyncio.run(repo.is_known_decoy(old_half)), "unlock must retire the old half"
+
+        assert _lock_keys(env_file, home) == 1
+        new_half = _half_in_env()
+        assert new_half not in (key, old_half), "re-lock after unlock must write a new half"
+        assert not asyncio.run(repo.is_known_decoy(new_half)), "the new half must stay live"
+        assert asyncio.run(repo.is_known_decoy(old_half)), "the old half must stay retired"

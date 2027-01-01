@@ -290,8 +290,10 @@ materialize them in a coredump. The comparison uses
 
 ## Retired-key tripwire (decoy)
 
-`worthless lock`/`unlock` retires the shard-A being replaced (HMAC-hashed,
-stored in `retired_decoys`). If that *old* shard-A is ever presented to the
+`worthless unlock` retires the shard-A it removes from `.env` (HMAC-hashed,
+stored in `retired_decoys`), once no other `.env` still uses that shard-A.
+`worthless lock` never retires anything: on an already-locked key it leaves the
+shard-A as it is. If a retired shard-A is ever presented to the
 proxy again — e.g. from a leaked git history entry, a CI log, or a stale
 backup — the request is refused before reconstruction and the proxy logs
 `decoy bearer token detected for alias '<alias>'`.
@@ -307,11 +309,14 @@ is not a planted honeytoken, just a hash of a real, no-longer-valid shard-A.
 **It does not watch the currently active shard-A.** A live key's shard-A is
 expected to be presented on every request — there is no way to distinguish
 an attacker replaying a freshly leaked *active* `.env` from your own
-legitimate traffic. **If you suspect your `.env` leaked, re-lock it
-immediately** (see [Recovery](/recovery/)) — that retires the exposed
-shard-A into the tripwire and any further replay of it is caught. Until you
-rotate, a leaked active key is bounded by your spend cap and rules engine,
-not by the decoy.
+legitimate traffic. **If you suspect your `.env` leaked, swap the half
+immediately: `worthless unlock`, then `worthless lock`** (see
+[Recovery](/recovery/#if-your-env-may-have-leaked)). The unlock retires the
+exposed shard-A into the tripwire and the lock writes a new, different one, so
+any further replay of the old one is refused and logged. Running `worthless
+lock` alone does not do this. Until you swap, a leaked active key is bounded
+by your spend cap and rules engine, not by the decoy. Neither command changes
+the real key at your provider; if that may have leaked, rotate it there.
 
 ## Egress proxies and custom CAs
 
@@ -399,7 +404,7 @@ Worthless does **not** protect against:
 
    The non-goal is proxy-process RCE. The wall's coverage is Fernet-key isolation, not key-reconstruction prevention.
 8. **Nation-state adversaries with physical access.** Hardware, cold-boot, and electromagnetic side channels are out of scope.
-9. **Replay of the currently active shard-A.** The [retired-key tripwire](#retired-key-tripwire-decoy) only fires on shard-A values that have been rotated out — it does not, and cannot, distinguish an attacker replaying a freshly leaked *active* `.env` from your own legitimate traffic. Re-lock immediately on a suspected leak to close this window.
+9. **Replay of the currently active shard-A.** The [retired-key tripwire](#retired-key-tripwire-decoy) only fires on shard-A values that have been rotated out — it does not, and cannot, distinguish an attacker replaying a freshly leaked *active* `.env` from your own legitimate traffic. On a suspected leak, run `worthless unlock` then `worthless lock` to retire the exposed shard-A and close this window; `worthless lock` alone leaves it live.
 
 ## Known limitations (Python PoC)
 
@@ -498,7 +503,7 @@ Fernet-encrypted at rest. The current design places shard-A in the request's
   lands. The invariant ("Bearer is the only auth path") is enforced
   structurally in the proxy code at `src/worthless/proxy/app.py` —
   no fallback branch consumes `stored.shard_a` for authentication. `worthless
-  relock` sets the column to `NULL` on every re-lock. **However**, the
+  lock` sets the column to `NULL` every time it writes a shard row. **However**, the
   invariant currently relies on code review, not on a CI test. A future
   refactor reintroducing a stored-shard-A fallback would not be caught.
 - **Tracked.** [WOR-615](https://linear.app/plumbusai/issue/WOR-615) — adds the
