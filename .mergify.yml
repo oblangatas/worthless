@@ -1,0 +1,17 @@
+# Mergify merge queue — one-PR trial.
+# A PR enters the queue only when someone comments `@mergifyio queue`; nothing
+# is queued automatically. Mergify adds main's required checks and ruleset
+# conditions itself (branch_protection_injection_mode defaults to "queue").
+# Serial, one PR at a time, so checks run on the PR itself and Mergify makes
+# no extra queue branches.
+# Never rebase: Mergify's docs don't say rebased commits stay signed, and
+# main requires every commit to be signed.
+queue_rules:
+  - name: default
+    merge_method: squash
+    update_method: merge
+    batch_size: 1
+
+merge_queue:
+  mode: serial
+  max_parallel_checks: 1

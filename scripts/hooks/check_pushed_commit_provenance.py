@@ -40,6 +40,8 @@ ALLOWED_BOT_AUTHORS = frozenset(
         "noreply@anthropic.com",  # Claude
         "49699333+dependabot[bot]@users.noreply.github.com",
         "136622811+coderabbitai[bot]@users.noreply.github.com",
+        "37929162+mergify[bot]@users.noreply.github.com",  # Mergify merges/updates
+        "commit-signer@mergify.com",  # Mergify-signed merge-queue commits
         "noreply@github.com",  # GitHub web-flow
     }
 )
